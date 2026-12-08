@@ -56,7 +56,7 @@ export const Route = createFileRoute("/api/contact")({
             try {
               const { sendTelegramNotification } = await import("@/lib/telegram.server");
               const tgMsg = [
-                "<b>[Nouveau message reçu sur le portfolio]</b>",
+                "<b>[Nouveau message reçu sur Landry Net]</b>",
                 "",
                 `<b>Expéditeur :</b> ${escapeHtml(name)}`,
                 `<b>Email :</b> ${escapeHtml(email)}`,

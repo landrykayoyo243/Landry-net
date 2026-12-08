@@ -6,60 +6,114 @@ export interface TelegramSendResult {
   error?: string;
 }
 
+export interface TelegramInlineButton {
+  text: string;
+  callback_data: string;
+}
+
+async function callTelegramApi<T>(method: string, payload?: Record<string, unknown>): Promise<{ ok: boolean; result?: T; description?: string }> {
+  const token = await getSecret("telegram_bot_token");
+  if (!token || !token.trim()) {
+    return { ok: false, description: "Jeton du bot Telegram non configuré dans les secrets." };
+  }
+
+  const endpoint = `https://api.telegram.org/bot${token.trim()}/${method}`;
+  const res = await fetch(endpoint, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload ?? {}),
+  });
+
+  const data = (await res.json().catch(() => ({}))) as {
+    ok?: boolean;
+    result?: T;
+    description?: string;
+  };
+
+  if (!res.ok || !data.ok) {
+    return { ok: false, description: data.description || `Erreur Telegram HTTP ${res.status}` };
+  }
+
+  return {
+    ok: true,
+    ...(data.result !== undefined ? { result: data.result } : {}),
+  };
+}
+
+export async function sendTelegramMessage(options: {
+  chatId: string | number;
+  text: string;
+  parseMode?: "HTML" | "MarkdownV2";
+  inlineKeyboard?: TelegramInlineButton[][];
+}): Promise<TelegramSendResult> {
+  try {
+    const payload: Record<string, unknown> = {
+      chat_id: String(options.chatId).trim(),
+      text: options.text,
+      disable_web_page_preview: true,
+    };
+    if (options.parseMode) payload["parse_mode"] = options.parseMode;
+    if (options.inlineKeyboard) {
+      payload["reply_markup"] = { inline_keyboard: options.inlineKeyboard };
+    }
+
+    const res = await callTelegramApi<{ message_id?: number }>("sendMessage", payload);
+    if (!res.ok) {
+      console.error("[Telegram API error]", res.description);
+      return { ok: false, ...(res.description ? { error: res.description } : {}) };
+    }
+    return {
+      ok: true,
+      ...(res.result?.message_id !== undefined ? { messageId: res.result.message_id } : {}),
+    };
+  } catch (err) {
+    console.error("[sendTelegramMessage exception]", err);
+    return { ok: false, error: err instanceof Error ? err.message : "Erreur de connexion avec Telegram" };
+  }
+}
+
+export async function sendTelegramTyping(chatId: string | number): Promise<void> {
+  await callTelegramApi("sendChatAction", { chat_id: String(chatId), action: "typing" }).catch(() => {});
+}
+
+export async function answerTelegramCallback(callbackQueryId: string, text?: string): Promise<void> {
+  await callTelegramApi("answerCallbackQuery", {
+    callback_query_id: callbackQueryId,
+    ...(text ? { text } : {}),
+  }).catch(() => {});
+}
+
+export async function setTelegramWebhook(webhookUrl: string, secretToken?: string | null): Promise<{ ok: boolean; description?: string }> {
+  return callTelegramApi("setWebhook", {
+    url: webhookUrl,
+    ...(secretToken?.trim() ? { secret_token: secretToken.trim() } : {}),
+    allowed_updates: ["message", "callback_query"],
+  });
+}
+
+export async function getTelegramWebhookInfo(): Promise<{
+  ok: boolean;
+  result?: { url?: string; pending_update_count?: number; last_error_message?: string };
+  description?: string;
+}> {
+  return callTelegramApi("getWebhookInfo");
+}
+
 /**
  * Envoie une notification instantanée à Landry via Telegram.
  * Utilise les identifiants chiffrés (telegram_bot_token et telegram_chat_id) du coffre-fort.
  */
 export async function sendTelegramNotification(htmlMessage: string): Promise<TelegramSendResult> {
-  try {
-    const token = await getSecret("telegram_bot_token");
-    const chatId = await getSecret("telegram_chat_id");
-
-    if (!token || !token.trim() || !chatId || !chatId.trim()) {
-      return {
-        ok: false,
-        error: "Jeton du bot Telegram ou identifiant de conversation non configuré dans les secrets.",
-      };
-    }
-
-    const endpoint = `https://api.telegram.org/bot${token.trim()}/sendMessage`;
-
-    const res = await fetch(endpoint, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        chat_id: chatId.trim(),
-        text: htmlMessage,
-        parse_mode: "HTML",
-        disable_web_page_preview: true,
-      }),
-    });
-
-    const data = (await res.json().catch(() => ({}))) as {
-      ok?: boolean;
-      description?: string;
-      result?: { message_id?: number };
-    };
-
-    if (!res.ok || !data.ok) {
-      console.error("[Telegram API error]", data.description || res.status);
-      return {
-        ok: false,
-        error: data.description || `Erreur Telegram HTTP ${res.status}`,
-      };
-    }
-
-    return {
-      ok: true,
-      messageId: data.result?.message_id,
-    };
-  } catch (err) {
-    console.error("[sendTelegramNotification exception]", err);
-    return {
-      ok: false,
-      error: err instanceof Error ? err.message : "Erreur de connexion avec Telegram",
-    };
+  const chatId = await getSecret("telegram_chat_id");
+  if (!chatId || !chatId.trim()) {
+    return { ok: false, error: "Identifiant de conversation Telegram non configuré dans les secrets." };
   }
+  const primaryChatId = chatId.split(",")[0]?.trim() ?? chatId.trim();
+  return sendTelegramMessage({
+    chatId: primaryChatId,
+    text: htmlMessage,
+    parseMode: "HTML",
+  });
 }
 
 /**
@@ -68,11 +122,11 @@ export async function sendTelegramNotification(htmlMessage: string): Promise<Tel
 export async function testTelegramNotification(): Promise<TelegramSendResult> {
   const timestamp = new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
   const message = [
-    "<b>[Notification Portfolio Landry Net]</b>",
+    "<b>[Notification Landry Net]</b>",
     "",
     "Test de connexion Telegram réussi avec succès.",
     `Horodatage : ${timestamp}`,
-    "Le système d'alertes instantanées est opérationnel.",
+    "Le bot et les alertes instantanées sont opérationnels.",
   ].join("\n");
 
   return sendTelegramNotification(message);

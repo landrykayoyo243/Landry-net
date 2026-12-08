@@ -13,19 +13,22 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AProposRouteImport } from './routes/a-propos'
 import { Route as AccesRefuseRouteImport } from './routes/acces-refuse'
 import { Route as AdminRouteImport } from './routes/admin'
+import { Route as ConfidentialiteRouteImport } from './routes/confidentialite'
 import { Route as ConnexionRequiseRouteImport } from './routes/connexion-requise'
 import { Route as ContactRouteImport } from './routes/contact'
+import { Route as DesabonnementRouteImport } from './routes/desabonnement'
+import { Route as MentionsLegalesRouteImport } from './routes/mentions-legales'
+import { Route as ServicesRouteImport } from './routes/services'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
-import { Route as AdminCertificationsRouteImport } from './routes/admin.certifications'
+import { Route as AdminAccueilRouteImport } from './routes/admin.accueil'
 import { Route as AdminCompteRouteImport } from './routes/admin.compte'
-import { Route as AdminImmersionRouteImport } from './routes/admin.immersion'
 import { Route as AdminJournalRouteImport } from './routes/admin.journal'
-import { Route as AdminMediasRouteImport } from './routes/admin.medias'
 import { Route as AdminMessagesRouteImport } from './routes/admin.messages'
-import { Route as AdminOrganisationsRouteImport } from './routes/admin.organisations'
+import { Route as AdminNewsletterRouteImport } from './routes/admin.newsletter'
 import { Route as AdminParametresRouteImport } from './routes/admin.parametres'
-import { Route as AdminParcoursRouteImport } from './routes/admin.parcours'
+import { Route as AdminServicesRouteImport } from './routes/admin.services'
+import { Route as AdminTelegramRouteImport } from './routes/admin.telegram'
 import { Route as AdminLoginRouteImport } from './routes/admin_.login'
 import { Route as ApiCloudinarySignRouteImport } from './routes/api/cloudinary-sign'
 import { Route as ApiContactRouteImport } from './routes/api/contact'
@@ -37,18 +40,16 @@ import { Route as ProjetsSlugRouteImport } from './routes/projets.$slug'
 import { Route as AdminBlogIndexRouteImport } from './routes/admin.blog.index'
 import { Route as AdminBlogIdRouteImport } from './routes/admin.blog.$id'
 import { Route as AdminBlogNouveauRouteImport } from './routes/admin.blog.nouveau'
-import { Route as AdminIaIndexRouteImport } from './routes/admin.ia.index'
-import { Route as AdminIaAssistantRouteImport } from './routes/admin.ia.assistant'
-import { Route as AdminIaSkillsRouteImport } from './routes/admin.ia.skills'
 import { Route as AdminProjetsIndexRouteImport } from './routes/admin.projets.index'
 import { Route as AdminProjetsIdRouteImport } from './routes/admin.projets.$id'
 import { Route as AdminProjetsNouveauRouteImport } from './routes/admin.projets.nouveau'
-import { Route as ApiAdminAiRouteImport } from './routes/api/admin/ai'
-import { Route as ApiAdminAssistantRouteImport } from './routes/api/admin/assistant'
 import { Route as ApiAdminAuditRouteImport } from './routes/api/admin/audit'
+import { Route as ApiAdminNewsletterRouteImport } from './routes/api/admin/newsletter'
 import { Route as ApiAdminSecretsRouteImport } from './routes/api/admin/secrets'
-import { Route as ApiAdminSkillsRouteImport } from './routes/api/admin/skills'
 import { Route as ApiAdminTelegramRouteImport } from './routes/api/admin/telegram'
+import { Route as ApiNewsletterSubscribeRouteImport } from './routes/api/newsletter/subscribe'
+import { Route as ApiNewsletterUnsubscribeRouteImport } from './routes/api/newsletter/unsubscribe'
+import { Route as ApiTelegramWebhookRouteImport } from './routes/api/telegram/webhook'
 import { Route as ApiPublicProjectImagesSplatRouteImport } from './routes/api/public/project-images.$'
 
 const IndexRoute = IndexRouteImport.update({
@@ -71,6 +72,11 @@ const AdminRoute = AdminRouteImport.update({
   path: '/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ConfidentialiteRoute = ConfidentialiteRouteImport.update({
+  id: '/confidentialite',
+  path: '/confidentialite',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ConnexionRequiseRoute = ConnexionRequiseRouteImport.update({
   id: '/connexion-requise',
   path: '/connexion-requise',
@@ -79,6 +85,21 @@ const ConnexionRequiseRoute = ConnexionRequiseRouteImport.update({
 const ContactRoute = ContactRouteImport.update({
   id: '/contact',
   path: '/contact',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DesabonnementRoute = DesabonnementRouteImport.update({
+  id: '/desabonnement',
+  path: '/desabonnement',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MentionsLegalesRoute = MentionsLegalesRouteImport.update({
+  id: '/mentions-legales',
+  path: '/mentions-legales',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ServicesRoute = ServicesRouteImport.update({
+  id: '/services',
+  path: '/services',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
@@ -91,9 +112,9 @@ const AdminIndexRoute = AdminIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AdminRoute,
 } as any)
-const AdminCertificationsRoute = AdminCertificationsRouteImport.update({
-  id: '/certifications',
-  path: '/certifications',
+const AdminAccueilRoute = AdminAccueilRouteImport.update({
+  id: '/accueil',
+  path: '/accueil',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminCompteRoute = AdminCompteRouteImport.update({
@@ -101,19 +122,9 @@ const AdminCompteRoute = AdminCompteRouteImport.update({
   path: '/compte',
   getParentRoute: () => AdminRoute,
 } as any)
-const AdminImmersionRoute = AdminImmersionRouteImport.update({
-  id: '/immersion',
-  path: '/immersion',
-  getParentRoute: () => AdminRoute,
-} as any)
 const AdminJournalRoute = AdminJournalRouteImport.update({
   id: '/journal',
   path: '/journal',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminMediasRoute = AdminMediasRouteImport.update({
-  id: '/medias',
-  path: '/medias',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminMessagesRoute = AdminMessagesRouteImport.update({
@@ -121,9 +132,9 @@ const AdminMessagesRoute = AdminMessagesRouteImport.update({
   path: '/messages',
   getParentRoute: () => AdminRoute,
 } as any)
-const AdminOrganisationsRoute = AdminOrganisationsRouteImport.update({
-  id: '/organisations',
-  path: '/organisations',
+const AdminNewsletterRoute = AdminNewsletterRouteImport.update({
+  id: '/newsletter',
+  path: '/newsletter',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminParametresRoute = AdminParametresRouteImport.update({
@@ -131,9 +142,14 @@ const AdminParametresRoute = AdminParametresRouteImport.update({
   path: '/parametres',
   getParentRoute: () => AdminRoute,
 } as any)
-const AdminParcoursRoute = AdminParcoursRouteImport.update({
-  id: '/parcours',
-  path: '/parcours',
+const AdminServicesRoute = AdminServicesRouteImport.update({
+  id: '/services',
+  path: '/services',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminTelegramRoute = AdminTelegramRouteImport.update({
+  id: '/telegram',
+  path: '/telegram',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminLoginRoute = AdminLoginRouteImport.update({
@@ -191,21 +207,6 @@ const AdminBlogNouveauRoute = AdminBlogNouveauRouteImport.update({
   path: '/blog/nouveau',
   getParentRoute: () => AdminRoute,
 } as any)
-const AdminIaIndexRoute = AdminIaIndexRouteImport.update({
-  id: '/ia/',
-  path: '/ia/',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminIaAssistantRoute = AdminIaAssistantRouteImport.update({
-  id: '/ia/assistant',
-  path: '/ia/assistant',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminIaSkillsRoute = AdminIaSkillsRouteImport.update({
-  id: '/ia/skills',
-  path: '/ia/skills',
-  getParentRoute: () => AdminRoute,
-} as any)
 const AdminProjetsIndexRoute = AdminProjetsIndexRouteImport.update({
   id: '/projets/',
   path: '/projets/',
@@ -221,19 +222,14 @@ const AdminProjetsNouveauRoute = AdminProjetsNouveauRouteImport.update({
   path: '/projets/nouveau',
   getParentRoute: () => AdminRoute,
 } as any)
-const ApiAdminAiRoute = ApiAdminAiRouteImport.update({
-  id: '/api/admin/ai',
-  path: '/api/admin/ai',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiAdminAssistantRoute = ApiAdminAssistantRouteImport.update({
-  id: '/api/admin/assistant',
-  path: '/api/admin/assistant',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ApiAdminAuditRoute = ApiAdminAuditRouteImport.update({
   id: '/api/admin/audit',
   path: '/api/admin/audit',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAdminNewsletterRoute = ApiAdminNewsletterRouteImport.update({
+  id: '/api/admin/newsletter',
+  path: '/api/admin/newsletter',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiAdminSecretsRoute = ApiAdminSecretsRouteImport.update({
@@ -241,14 +237,25 @@ const ApiAdminSecretsRoute = ApiAdminSecretsRouteImport.update({
   path: '/api/admin/secrets',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiAdminSkillsRoute = ApiAdminSkillsRouteImport.update({
-  id: '/api/admin/skills',
-  path: '/api/admin/skills',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ApiAdminTelegramRoute = ApiAdminTelegramRouteImport.update({
   id: '/api/admin/telegram',
   path: '/api/admin/telegram',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiNewsletterSubscribeRoute = ApiNewsletterSubscribeRouteImport.update({
+  id: '/api/newsletter/subscribe',
+  path: '/api/newsletter/subscribe',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiNewsletterUnsubscribeRoute =
+  ApiNewsletterUnsubscribeRouteImport.update({
+    id: '/api/newsletter/unsubscribe',
+    path: '/api/newsletter/unsubscribe',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiTelegramWebhookRoute = ApiTelegramWebhookRouteImport.update({
+  id: '/api/telegram/webhook',
+  path: '/api/telegram/webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicProjectImagesSplatRoute =
@@ -263,18 +270,21 @@ export interface FileRoutesByFullPath {
   '/a-propos': typeof AProposRoute
   '/acces-refuse': typeof AccesRefuseRoute
   '/admin': typeof AdminRouteWithChildren
+  '/confidentialite': typeof ConfidentialiteRoute
   '/connexion-requise': typeof ConnexionRequiseRoute
   '/contact': typeof ContactRoute
+  '/desabonnement': typeof DesabonnementRoute
+  '/mentions-legales': typeof MentionsLegalesRoute
+  '/services': typeof ServicesRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
-  '/admin/certifications': typeof AdminCertificationsRoute
+  '/admin/accueil': typeof AdminAccueilRoute
   '/admin/compte': typeof AdminCompteRoute
-  '/admin/immersion': typeof AdminImmersionRoute
   '/admin/journal': typeof AdminJournalRoute
-  '/admin/medias': typeof AdminMediasRoute
   '/admin/messages': typeof AdminMessagesRoute
-  '/admin/organisations': typeof AdminOrganisationsRoute
+  '/admin/newsletter': typeof AdminNewsletterRoute
   '/admin/parametres': typeof AdminParametresRoute
-  '/admin/parcours': typeof AdminParcoursRoute
+  '/admin/services': typeof AdminServicesRoute
+  '/admin/telegram': typeof AdminTelegramRoute
   '/admin/login': typeof AdminLoginRoute
   '/api/cloudinary-sign': typeof ApiCloudinarySignRoute
   '/api/contact': typeof ApiContactRoute
@@ -286,18 +296,16 @@ export interface FileRoutesByFullPath {
   '/projets/': typeof ProjetsIndexRoute
   '/admin/blog/$id': typeof AdminBlogIdRoute
   '/admin/blog/nouveau': typeof AdminBlogNouveauRoute
-  '/admin/ia/assistant': typeof AdminIaAssistantRoute
-  '/admin/ia/skills': typeof AdminIaSkillsRoute
   '/admin/projets/$id': typeof AdminProjetsIdRoute
   '/admin/projets/nouveau': typeof AdminProjetsNouveauRoute
-  '/api/admin/ai': typeof ApiAdminAiRoute
-  '/api/admin/assistant': typeof ApiAdminAssistantRoute
   '/api/admin/audit': typeof ApiAdminAuditRoute
+  '/api/admin/newsletter': typeof ApiAdminNewsletterRoute
   '/api/admin/secrets': typeof ApiAdminSecretsRoute
-  '/api/admin/skills': typeof ApiAdminSkillsRoute
   '/api/admin/telegram': typeof ApiAdminTelegramRoute
+  '/api/newsletter/subscribe': typeof ApiNewsletterSubscribeRoute
+  '/api/newsletter/unsubscribe': typeof ApiNewsletterUnsubscribeRoute
+  '/api/telegram/webhook': typeof ApiTelegramWebhookRoute
   '/admin/blog/': typeof AdminBlogIndexRoute
-  '/admin/ia/': typeof AdminIaIndexRoute
   '/admin/projets/': typeof AdminProjetsIndexRoute
   '/api/public/project-images/$': typeof ApiPublicProjectImagesSplatRoute
 }
@@ -305,18 +313,21 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/a-propos': typeof AProposRoute
   '/acces-refuse': typeof AccesRefuseRoute
+  '/confidentialite': typeof ConfidentialiteRoute
   '/connexion-requise': typeof ConnexionRequiseRoute
   '/contact': typeof ContactRoute
+  '/desabonnement': typeof DesabonnementRoute
+  '/mentions-legales': typeof MentionsLegalesRoute
+  '/services': typeof ServicesRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
-  '/admin/certifications': typeof AdminCertificationsRoute
+  '/admin/accueil': typeof AdminAccueilRoute
   '/admin/compte': typeof AdminCompteRoute
-  '/admin/immersion': typeof AdminImmersionRoute
   '/admin/journal': typeof AdminJournalRoute
-  '/admin/medias': typeof AdminMediasRoute
   '/admin/messages': typeof AdminMessagesRoute
-  '/admin/organisations': typeof AdminOrganisationsRoute
+  '/admin/newsletter': typeof AdminNewsletterRoute
   '/admin/parametres': typeof AdminParametresRoute
-  '/admin/parcours': typeof AdminParcoursRoute
+  '/admin/services': typeof AdminServicesRoute
+  '/admin/telegram': typeof AdminTelegramRoute
   '/admin/login': typeof AdminLoginRoute
   '/api/cloudinary-sign': typeof ApiCloudinarySignRoute
   '/api/contact': typeof ApiContactRoute
@@ -328,18 +339,16 @@ export interface FileRoutesByTo {
   '/projets': typeof ProjetsIndexRoute
   '/admin/blog/$id': typeof AdminBlogIdRoute
   '/admin/blog/nouveau': typeof AdminBlogNouveauRoute
-  '/admin/ia/assistant': typeof AdminIaAssistantRoute
-  '/admin/ia/skills': typeof AdminIaSkillsRoute
   '/admin/projets/$id': typeof AdminProjetsIdRoute
   '/admin/projets/nouveau': typeof AdminProjetsNouveauRoute
-  '/api/admin/ai': typeof ApiAdminAiRoute
-  '/api/admin/assistant': typeof ApiAdminAssistantRoute
   '/api/admin/audit': typeof ApiAdminAuditRoute
+  '/api/admin/newsletter': typeof ApiAdminNewsletterRoute
   '/api/admin/secrets': typeof ApiAdminSecretsRoute
-  '/api/admin/skills': typeof ApiAdminSkillsRoute
   '/api/admin/telegram': typeof ApiAdminTelegramRoute
+  '/api/newsletter/subscribe': typeof ApiNewsletterSubscribeRoute
+  '/api/newsletter/unsubscribe': typeof ApiNewsletterUnsubscribeRoute
+  '/api/telegram/webhook': typeof ApiTelegramWebhookRoute
   '/admin/blog': typeof AdminBlogIndexRoute
-  '/admin/ia': typeof AdminIaIndexRoute
   '/admin/projets': typeof AdminProjetsIndexRoute
   '/api/public/project-images/$': typeof ApiPublicProjectImagesSplatRoute
 }
@@ -349,18 +358,21 @@ export interface FileRoutesById {
   '/a-propos': typeof AProposRoute
   '/acces-refuse': typeof AccesRefuseRoute
   '/admin': typeof AdminRouteWithChildren
+  '/confidentialite': typeof ConfidentialiteRoute
   '/connexion-requise': typeof ConnexionRequiseRoute
   '/contact': typeof ContactRoute
+  '/desabonnement': typeof DesabonnementRoute
+  '/mentions-legales': typeof MentionsLegalesRoute
+  '/services': typeof ServicesRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
-  '/admin/certifications': typeof AdminCertificationsRoute
+  '/admin/accueil': typeof AdminAccueilRoute
   '/admin/compte': typeof AdminCompteRoute
-  '/admin/immersion': typeof AdminImmersionRoute
   '/admin/journal': typeof AdminJournalRoute
-  '/admin/medias': typeof AdminMediasRoute
   '/admin/messages': typeof AdminMessagesRoute
-  '/admin/organisations': typeof AdminOrganisationsRoute
+  '/admin/newsletter': typeof AdminNewsletterRoute
   '/admin/parametres': typeof AdminParametresRoute
-  '/admin/parcours': typeof AdminParcoursRoute
+  '/admin/services': typeof AdminServicesRoute
+  '/admin/telegram': typeof AdminTelegramRoute
   '/admin_/login': typeof AdminLoginRoute
   '/api/cloudinary-sign': typeof ApiCloudinarySignRoute
   '/api/contact': typeof ApiContactRoute
@@ -372,18 +384,16 @@ export interface FileRoutesById {
   '/projets/': typeof ProjetsIndexRoute
   '/admin/blog/$id': typeof AdminBlogIdRoute
   '/admin/blog/nouveau': typeof AdminBlogNouveauRoute
-  '/admin/ia/assistant': typeof AdminIaAssistantRoute
-  '/admin/ia/skills': typeof AdminIaSkillsRoute
   '/admin/projets/$id': typeof AdminProjetsIdRoute
   '/admin/projets/nouveau': typeof AdminProjetsNouveauRoute
-  '/api/admin/ai': typeof ApiAdminAiRoute
-  '/api/admin/assistant': typeof ApiAdminAssistantRoute
   '/api/admin/audit': typeof ApiAdminAuditRoute
+  '/api/admin/newsletter': typeof ApiAdminNewsletterRoute
   '/api/admin/secrets': typeof ApiAdminSecretsRoute
-  '/api/admin/skills': typeof ApiAdminSkillsRoute
   '/api/admin/telegram': typeof ApiAdminTelegramRoute
+  '/api/newsletter/subscribe': typeof ApiNewsletterSubscribeRoute
+  '/api/newsletter/unsubscribe': typeof ApiNewsletterUnsubscribeRoute
+  '/api/telegram/webhook': typeof ApiTelegramWebhookRoute
   '/admin/blog/': typeof AdminBlogIndexRoute
-  '/admin/ia/': typeof AdminIaIndexRoute
   '/admin/projets/': typeof AdminProjetsIndexRoute
   '/api/public/project-images/$': typeof ApiPublicProjectImagesSplatRoute
 }
@@ -394,18 +404,21 @@ export interface FileRouteTypes {
     | '/a-propos'
     | '/acces-refuse'
     | '/admin'
+    | '/confidentialite'
     | '/connexion-requise'
     | '/contact'
+    | '/desabonnement'
+    | '/mentions-legales'
+    | '/services'
     | '/sitemap.xml'
-    | '/admin/certifications'
+    | '/admin/accueil'
     | '/admin/compte'
-    | '/admin/immersion'
     | '/admin/journal'
-    | '/admin/medias'
     | '/admin/messages'
-    | '/admin/organisations'
+    | '/admin/newsletter'
     | '/admin/parametres'
-    | '/admin/parcours'
+    | '/admin/services'
+    | '/admin/telegram'
     | '/admin/login'
     | '/api/cloudinary-sign'
     | '/api/contact'
@@ -417,18 +430,16 @@ export interface FileRouteTypes {
     | '/projets/'
     | '/admin/blog/$id'
     | '/admin/blog/nouveau'
-    | '/admin/ia/assistant'
-    | '/admin/ia/skills'
     | '/admin/projets/$id'
     | '/admin/projets/nouveau'
-    | '/api/admin/ai'
-    | '/api/admin/assistant'
     | '/api/admin/audit'
+    | '/api/admin/newsletter'
     | '/api/admin/secrets'
-    | '/api/admin/skills'
     | '/api/admin/telegram'
+    | '/api/newsletter/subscribe'
+    | '/api/newsletter/unsubscribe'
+    | '/api/telegram/webhook'
     | '/admin/blog/'
-    | '/admin/ia/'
     | '/admin/projets/'
     | '/api/public/project-images/$'
   fileRoutesByTo: FileRoutesByTo
@@ -436,18 +447,21 @@ export interface FileRouteTypes {
     | '/'
     | '/a-propos'
     | '/acces-refuse'
+    | '/confidentialite'
     | '/connexion-requise'
     | '/contact'
+    | '/desabonnement'
+    | '/mentions-legales'
+    | '/services'
     | '/sitemap.xml'
-    | '/admin/certifications'
+    | '/admin/accueil'
     | '/admin/compte'
-    | '/admin/immersion'
     | '/admin/journal'
-    | '/admin/medias'
     | '/admin/messages'
-    | '/admin/organisations'
+    | '/admin/newsletter'
     | '/admin/parametres'
-    | '/admin/parcours'
+    | '/admin/services'
+    | '/admin/telegram'
     | '/admin/login'
     | '/api/cloudinary-sign'
     | '/api/contact'
@@ -459,18 +473,16 @@ export interface FileRouteTypes {
     | '/projets'
     | '/admin/blog/$id'
     | '/admin/blog/nouveau'
-    | '/admin/ia/assistant'
-    | '/admin/ia/skills'
     | '/admin/projets/$id'
     | '/admin/projets/nouveau'
-    | '/api/admin/ai'
-    | '/api/admin/assistant'
     | '/api/admin/audit'
+    | '/api/admin/newsletter'
     | '/api/admin/secrets'
-    | '/api/admin/skills'
     | '/api/admin/telegram'
+    | '/api/newsletter/subscribe'
+    | '/api/newsletter/unsubscribe'
+    | '/api/telegram/webhook'
     | '/admin/blog'
-    | '/admin/ia'
     | '/admin/projets'
     | '/api/public/project-images/$'
   id:
@@ -479,18 +491,21 @@ export interface FileRouteTypes {
     | '/a-propos'
     | '/acces-refuse'
     | '/admin'
+    | '/confidentialite'
     | '/connexion-requise'
     | '/contact'
+    | '/desabonnement'
+    | '/mentions-legales'
+    | '/services'
     | '/sitemap.xml'
-    | '/admin/certifications'
+    | '/admin/accueil'
     | '/admin/compte'
-    | '/admin/immersion'
     | '/admin/journal'
-    | '/admin/medias'
     | '/admin/messages'
-    | '/admin/organisations'
+    | '/admin/newsletter'
     | '/admin/parametres'
-    | '/admin/parcours'
+    | '/admin/services'
+    | '/admin/telegram'
     | '/admin_/login'
     | '/api/cloudinary-sign'
     | '/api/contact'
@@ -502,18 +517,16 @@ export interface FileRouteTypes {
     | '/projets/'
     | '/admin/blog/$id'
     | '/admin/blog/nouveau'
-    | '/admin/ia/assistant'
-    | '/admin/ia/skills'
     | '/admin/projets/$id'
     | '/admin/projets/nouveau'
-    | '/api/admin/ai'
-    | '/api/admin/assistant'
     | '/api/admin/audit'
+    | '/api/admin/newsletter'
     | '/api/admin/secrets'
-    | '/api/admin/skills'
     | '/api/admin/telegram'
+    | '/api/newsletter/subscribe'
+    | '/api/newsletter/unsubscribe'
+    | '/api/telegram/webhook'
     | '/admin/blog/'
-    | '/admin/ia/'
     | '/admin/projets/'
     | '/api/public/project-images/$'
   fileRoutesById: FileRoutesById
@@ -523,8 +536,12 @@ export interface RootRouteChildren {
   AProposRoute: typeof AProposRoute
   AccesRefuseRoute: typeof AccesRefuseRoute
   AdminRoute: typeof AdminRouteWithChildren
+  ConfidentialiteRoute: typeof ConfidentialiteRoute
   ConnexionRequiseRoute: typeof ConnexionRequiseRoute
   ContactRoute: typeof ContactRoute
+  DesabonnementRoute: typeof DesabonnementRoute
+  MentionsLegalesRoute: typeof MentionsLegalesRoute
+  ServicesRoute: typeof ServicesRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   AdminLoginRoute: typeof AdminLoginRoute
   ApiCloudinarySignRoute: typeof ApiCloudinarySignRoute
@@ -534,12 +551,13 @@ export interface RootRouteChildren {
   ProjetsSlugRoute: typeof ProjetsSlugRoute
   BlogIndexRoute: typeof BlogIndexRoute
   ProjetsIndexRoute: typeof ProjetsIndexRoute
-  ApiAdminAiRoute: typeof ApiAdminAiRoute
-  ApiAdminAssistantRoute: typeof ApiAdminAssistantRoute
   ApiAdminAuditRoute: typeof ApiAdminAuditRoute
+  ApiAdminNewsletterRoute: typeof ApiAdminNewsletterRoute
   ApiAdminSecretsRoute: typeof ApiAdminSecretsRoute
-  ApiAdminSkillsRoute: typeof ApiAdminSkillsRoute
   ApiAdminTelegramRoute: typeof ApiAdminTelegramRoute
+  ApiNewsletterSubscribeRoute: typeof ApiNewsletterSubscribeRoute
+  ApiNewsletterUnsubscribeRoute: typeof ApiNewsletterUnsubscribeRoute
+  ApiTelegramWebhookRoute: typeof ApiTelegramWebhookRoute
   ApiPublicProjectImagesSplatRoute: typeof ApiPublicProjectImagesSplatRoute
 }
 
@@ -573,6 +591,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/confidentialite': {
+      id: '/confidentialite'
+      path: '/confidentialite'
+      fullPath: '/confidentialite'
+      preLoaderRoute: typeof ConfidentialiteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/connexion-requise': {
       id: '/connexion-requise'
       path: '/connexion-requise'
@@ -585,6 +610,27 @@ declare module '@tanstack/react-router' {
       path: '/contact'
       fullPath: '/contact'
       preLoaderRoute: typeof ContactRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/desabonnement': {
+      id: '/desabonnement'
+      path: '/desabonnement'
+      fullPath: '/desabonnement'
+      preLoaderRoute: typeof DesabonnementRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/mentions-legales': {
+      id: '/mentions-legales'
+      path: '/mentions-legales'
+      fullPath: '/mentions-legales'
+      preLoaderRoute: typeof MentionsLegalesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/services': {
+      id: '/services'
+      path: '/services'
+      fullPath: '/services'
+      preLoaderRoute: typeof ServicesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sitemap.xml': {
@@ -601,11 +647,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminIndexRouteImport
       parentRoute: typeof AdminRoute
     }
-    '/admin/certifications': {
-      id: '/admin/certifications'
-      path: '/certifications'
-      fullPath: '/admin/certifications'
-      preLoaderRoute: typeof AdminCertificationsRouteImport
+    '/admin/accueil': {
+      id: '/admin/accueil'
+      path: '/accueil'
+      fullPath: '/admin/accueil'
+      preLoaderRoute: typeof AdminAccueilRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/compte': {
@@ -615,25 +661,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminCompteRouteImport
       parentRoute: typeof AdminRoute
     }
-    '/admin/immersion': {
-      id: '/admin/immersion'
-      path: '/immersion'
-      fullPath: '/admin/immersion'
-      preLoaderRoute: typeof AdminImmersionRouteImport
-      parentRoute: typeof AdminRoute
-    }
     '/admin/journal': {
       id: '/admin/journal'
       path: '/journal'
       fullPath: '/admin/journal'
       preLoaderRoute: typeof AdminJournalRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/medias': {
-      id: '/admin/medias'
-      path: '/medias'
-      fullPath: '/admin/medias'
-      preLoaderRoute: typeof AdminMediasRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/messages': {
@@ -643,11 +675,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminMessagesRouteImport
       parentRoute: typeof AdminRoute
     }
-    '/admin/organisations': {
-      id: '/admin/organisations'
-      path: '/organisations'
-      fullPath: '/admin/organisations'
-      preLoaderRoute: typeof AdminOrganisationsRouteImport
+    '/admin/newsletter': {
+      id: '/admin/newsletter'
+      path: '/newsletter'
+      fullPath: '/admin/newsletter'
+      preLoaderRoute: typeof AdminNewsletterRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/parametres': {
@@ -657,11 +689,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminParametresRouteImport
       parentRoute: typeof AdminRoute
     }
-    '/admin/parcours': {
-      id: '/admin/parcours'
-      path: '/parcours'
-      fullPath: '/admin/parcours'
-      preLoaderRoute: typeof AdminParcoursRouteImport
+    '/admin/services': {
+      id: '/admin/services'
+      path: '/services'
+      fullPath: '/admin/services'
+      preLoaderRoute: typeof AdminServicesRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/telegram': {
+      id: '/admin/telegram'
+      path: '/telegram'
+      fullPath: '/admin/telegram'
+      preLoaderRoute: typeof AdminTelegramRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin_/login': {
@@ -741,27 +780,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminBlogNouveauRouteImport
       parentRoute: typeof AdminRoute
     }
-    '/admin/ia/': {
-      id: '/admin/ia/'
-      path: '/ia'
-      fullPath: '/admin/ia/'
-      preLoaderRoute: typeof AdminIaIndexRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/ia/assistant': {
-      id: '/admin/ia/assistant'
-      path: '/ia/assistant'
-      fullPath: '/admin/ia/assistant'
-      preLoaderRoute: typeof AdminIaAssistantRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/ia/skills': {
-      id: '/admin/ia/skills'
-      path: '/ia/skills'
-      fullPath: '/admin/ia/skills'
-      preLoaderRoute: typeof AdminIaSkillsRouteImport
-      parentRoute: typeof AdminRoute
-    }
     '/admin/projets/': {
       id: '/admin/projets/'
       path: '/projets'
@@ -783,25 +801,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminProjetsNouveauRouteImport
       parentRoute: typeof AdminRoute
     }
-    '/api/admin/ai': {
-      id: '/api/admin/ai'
-      path: '/api/admin/ai'
-      fullPath: '/api/admin/ai'
-      preLoaderRoute: typeof ApiAdminAiRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/admin/assistant': {
-      id: '/api/admin/assistant'
-      path: '/api/admin/assistant'
-      fullPath: '/api/admin/assistant'
-      preLoaderRoute: typeof ApiAdminAssistantRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/admin/audit': {
       id: '/api/admin/audit'
       path: '/api/admin/audit'
       fullPath: '/api/admin/audit'
       preLoaderRoute: typeof ApiAdminAuditRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/admin/newsletter': {
+      id: '/api/admin/newsletter'
+      path: '/api/admin/newsletter'
+      fullPath: '/api/admin/newsletter'
+      preLoaderRoute: typeof ApiAdminNewsletterRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/admin/secrets': {
@@ -811,18 +822,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAdminSecretsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/admin/skills': {
-      id: '/api/admin/skills'
-      path: '/api/admin/skills'
-      fullPath: '/api/admin/skills'
-      preLoaderRoute: typeof ApiAdminSkillsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/admin/telegram': {
       id: '/api/admin/telegram'
       path: '/api/admin/telegram'
       fullPath: '/api/admin/telegram'
       preLoaderRoute: typeof ApiAdminTelegramRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/newsletter/subscribe': {
+      id: '/api/newsletter/subscribe'
+      path: '/api/newsletter/subscribe'
+      fullPath: '/api/newsletter/subscribe'
+      preLoaderRoute: typeof ApiNewsletterSubscribeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/newsletter/unsubscribe': {
+      id: '/api/newsletter/unsubscribe'
+      path: '/api/newsletter/unsubscribe'
+      fullPath: '/api/newsletter/unsubscribe'
+      preLoaderRoute: typeof ApiNewsletterUnsubscribeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/telegram/webhook': {
+      id: '/api/telegram/webhook'
+      path: '/api/telegram/webhook'
+      fullPath: '/api/telegram/webhook'
+      preLoaderRoute: typeof ApiTelegramWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/project-images/$': {
@@ -836,46 +861,38 @@ declare module '@tanstack/react-router' {
 }
 
 interface AdminRouteChildren {
-  AdminCertificationsRoute: typeof AdminCertificationsRoute
+  AdminAccueilRoute: typeof AdminAccueilRoute
   AdminCompteRoute: typeof AdminCompteRoute
-  AdminImmersionRoute: typeof AdminImmersionRoute
   AdminJournalRoute: typeof AdminJournalRoute
-  AdminMediasRoute: typeof AdminMediasRoute
   AdminMessagesRoute: typeof AdminMessagesRoute
-  AdminOrganisationsRoute: typeof AdminOrganisationsRoute
+  AdminNewsletterRoute: typeof AdminNewsletterRoute
   AdminParametresRoute: typeof AdminParametresRoute
-  AdminParcoursRoute: typeof AdminParcoursRoute
+  AdminServicesRoute: typeof AdminServicesRoute
+  AdminTelegramRoute: typeof AdminTelegramRoute
   AdminIndexRoute: typeof AdminIndexRoute
   AdminBlogIdRoute: typeof AdminBlogIdRoute
   AdminBlogNouveauRoute: typeof AdminBlogNouveauRoute
-  AdminIaAssistantRoute: typeof AdminIaAssistantRoute
-  AdminIaSkillsRoute: typeof AdminIaSkillsRoute
   AdminProjetsIdRoute: typeof AdminProjetsIdRoute
   AdminProjetsNouveauRoute: typeof AdminProjetsNouveauRoute
   AdminBlogIndexRoute: typeof AdminBlogIndexRoute
-  AdminIaIndexRoute: typeof AdminIaIndexRoute
   AdminProjetsIndexRoute: typeof AdminProjetsIndexRoute
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
-  AdminCertificationsRoute: AdminCertificationsRoute,
+  AdminAccueilRoute: AdminAccueilRoute,
   AdminCompteRoute: AdminCompteRoute,
-  AdminImmersionRoute: AdminImmersionRoute,
   AdminJournalRoute: AdminJournalRoute,
-  AdminMediasRoute: AdminMediasRoute,
   AdminMessagesRoute: AdminMessagesRoute,
-  AdminOrganisationsRoute: AdminOrganisationsRoute,
+  AdminNewsletterRoute: AdminNewsletterRoute,
   AdminParametresRoute: AdminParametresRoute,
-  AdminParcoursRoute: AdminParcoursRoute,
+  AdminServicesRoute: AdminServicesRoute,
+  AdminTelegramRoute: AdminTelegramRoute,
   AdminIndexRoute: AdminIndexRoute,
   AdminBlogIdRoute: AdminBlogIdRoute,
   AdminBlogNouveauRoute: AdminBlogNouveauRoute,
-  AdminIaAssistantRoute: AdminIaAssistantRoute,
-  AdminIaSkillsRoute: AdminIaSkillsRoute,
   AdminProjetsIdRoute: AdminProjetsIdRoute,
   AdminProjetsNouveauRoute: AdminProjetsNouveauRoute,
   AdminBlogIndexRoute: AdminBlogIndexRoute,
-  AdminIaIndexRoute: AdminIaIndexRoute,
   AdminProjetsIndexRoute: AdminProjetsIndexRoute,
 }
 
@@ -886,8 +903,12 @@ const rootRouteChildren: RootRouteChildren = {
   AProposRoute: AProposRoute,
   AccesRefuseRoute: AccesRefuseRoute,
   AdminRoute: AdminRouteWithChildren,
+  ConfidentialiteRoute: ConfidentialiteRoute,
   ConnexionRequiseRoute: ConnexionRequiseRoute,
   ContactRoute: ContactRoute,
+  DesabonnementRoute: DesabonnementRoute,
+  MentionsLegalesRoute: MentionsLegalesRoute,
+  ServicesRoute: ServicesRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   AdminLoginRoute: AdminLoginRoute,
   ApiCloudinarySignRoute: ApiCloudinarySignRoute,
@@ -897,12 +918,13 @@ const rootRouteChildren: RootRouteChildren = {
   ProjetsSlugRoute: ProjetsSlugRoute,
   BlogIndexRoute: BlogIndexRoute,
   ProjetsIndexRoute: ProjetsIndexRoute,
-  ApiAdminAiRoute: ApiAdminAiRoute,
-  ApiAdminAssistantRoute: ApiAdminAssistantRoute,
   ApiAdminAuditRoute: ApiAdminAuditRoute,
+  ApiAdminNewsletterRoute: ApiAdminNewsletterRoute,
   ApiAdminSecretsRoute: ApiAdminSecretsRoute,
-  ApiAdminSkillsRoute: ApiAdminSkillsRoute,
   ApiAdminTelegramRoute: ApiAdminTelegramRoute,
+  ApiNewsletterSubscribeRoute: ApiNewsletterSubscribeRoute,
+  ApiNewsletterUnsubscribeRoute: ApiNewsletterUnsubscribeRoute,
+  ApiTelegramWebhookRoute: ApiTelegramWebhookRoute,
   ApiPublicProjectImagesSplatRoute: ApiPublicProjectImagesSplatRoute,
 }
 export const routeTree = rootRouteImport

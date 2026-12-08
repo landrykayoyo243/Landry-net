@@ -21,4 +21,12 @@ describe("App routing", () => {
 
     expect(matches.at(-1)?.routeId).not.toBe(rootRouteId);
   });
+
+  it("matches modular website and admin routes", () => {
+    const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
+    for (const path of ["/services", "/contact", "/mentions-legales", "/confidentialite", "/desabonnement", "/admin/accueil", "/admin/services", "/admin/newsletter", "/admin/telegram"]) {
+      const matches = router.matchRoutes(path);
+      expect(matches.at(-1)?.routeId).toBe(path);
+    }
+  });
 });

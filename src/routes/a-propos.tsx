@@ -1,20 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import {
-  ArrowLeft,
-  ArrowRight,
-  Award,
-  FileText,
-  GraduationCap,
-  Network,
-  ShieldCheck,
-  Code2,
-} from "lucide-react";
+import { ArrowLeft, ArrowRight, Code2, Network, ShieldCheck } from "lucide-react";
 import { Header } from "@/components/portfolio/Header";
 import { Footer } from "@/components/portfolio/Footer";
 import { Reveal } from "@/components/portfolio/Reveal";
-import { useQuery } from "@tanstack/react-query";
-import { cvUrlQuery } from "@/lib/content.queries";
-import { aboutPage, profile, shareImage } from "@/content/portfolio";
+import { aboutPage, shareImage } from "@/content/portfolio";
 import { absoluteUrl } from "@/lib/siteConfig";
 import { buildBreadcrumbSchema, buildPersonSchema } from "@/lib/seo";
 
@@ -23,11 +12,11 @@ const photo = {
   fallback: "/landry-a-propos.jpg",
 };
 
-const TITLE = "À propos & Mon Histoire — Landry Kayoyo | Systèmes, Réseaux & Web";
+const TITLE = "À propos — Landry Net | Systèmes, Réseaux & Solutions Web";
 const DESC =
-  "Découvrez le parcours de Landry Kayoyo à Lubumbashi (RDC) : formation Cisco & systèmes à Don Bosco, immersion terrain chez XSECURITY et vision des infrastructures modernes.";
+  "Découvrez l'approche et le parcours de Landry Net à Lubumbashi (RDC) : infrastructures réseaux, cybersécurité et développement d'applications web fiables.";
 const KEYWORDS =
-  "Landry Kayoyo parcours, Don Bosco Lubumbashi, XSECURITY Lubumbashi, Administrateur systèmes Congo, Ingénieur réseau Lubumbashi, Développeur web RDC";
+  "Landry Net, Landry Kayoyo, Don Bosco Lubumbashi, XSECURITY Lubumbashi, Administrateur systèmes Congo, Développeur web RDC";
 
 export const Route = createFileRoute("/a-propos")({
   head: () => ({
@@ -37,7 +26,7 @@ export const Route = createFileRoute("/a-propos")({
       { name: "keywords", content: KEYWORDS },
       { property: "og:title", content: TITLE },
       { property: "og:description", content: DESC },
-      { property: "og:type", content: "profile" },
+      { property: "og:type", content: "website" },
       { property: "og:url", content: absoluteUrl("/a-propos") },
       { name: "twitter:card", content: "summary_large_image" },
       { property: "og:image", content: shareImage.url },
@@ -57,23 +46,15 @@ export const Route = createFileRoute("/a-propos")({
           buildBreadcrumbSchema([
             { name: "Accueil", path: "/" },
             { name: "À propos", path: "/a-propos" },
-          ])
+          ]),
         ),
       },
       {
         type: "application/ld+json",
-        children: JSON.stringify({
-          "@context": "https://schema.org",
-          "@type": "ProfilePage",
-          mainEntity: buildPersonSchema(),
-        }),
+        children: JSON.stringify(buildPersonSchema()),
       },
     ],
   }),
-  loader: ({ context }) =>
-    Promise.all([
-      context.queryClient.prefetchQuery(cvUrlQuery),
-    ]),
   component: APropos,
 });
 
@@ -81,258 +62,221 @@ const focus =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 const btnPrimary = `inline-flex items-center justify-center gap-2 rounded-full bg-gradient-primary px-6 py-3.5 text-sm font-semibold text-primary-foreground shadow-glow transition duration-300 hover:brightness-110 ${focus}`;
 const container = "mx-auto w-full max-w-6xl px-5 md:px-8";
-
 const pillarIcons = [Network, ShieldCheck, Code2];
 
 function APropos() {
-  const cvUrlQ = useQuery(cvUrlQuery);
-  const cvUrl = cvUrlQ.data ?? profile.cvUrl;
-
   return (
-    <div id="top" className="bg-background text-foreground">
-      <a
-        href="#main"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:bg-primary focus:px-4 focus:py-2 focus:text-primary-foreground"
-      >
-        Aller au contenu
-      </a>
+    <div id="top" className="min-h-screen bg-background text-foreground flex flex-col">
       <Header />
-      <main id="main">
-        <header className="border-b border-border/70 bg-background text-foreground">
-          <div className={`${container} grid items-center gap-8 pb-14 pt-20 sm:gap-10 sm:pb-16 sm:pt-24 md:grid-cols-[1.15fr_0.85fr] md:gap-12 md:pb-20 md:pt-20`}>
-            <div className="order-2 text-center md:order-1 md:text-left">
-              <Link
-                to="/"
-                className={`mx-auto mb-5 flex w-fit items-center gap-2 text-xs font-medium text-muted-foreground transition-colors hover:text-primary md:mx-0 ${focus}`}
-              >
-                <ArrowLeft size={14} /> {aboutPage.back}
-              </Link>
+      <main id="main" className="flex-1">
+        {/* En-tête aligné */}
+        <section className="border-b border-border/70 bg-background pt-24 pb-14 sm:pt-28 sm:pb-16">
+          <div className={container}>
+            <Link
+              to="/"
+              className={`mb-6 inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground ${focus}`}
+            >
+              <ArrowLeft size={14} /> {aboutPage.back}
+            </Link>
 
-              <div className="mb-4 inline-flex items-center justify-center gap-2.5 text-xs font-semibold uppercase tracking-[0.18em] text-primary sm:text-sm md:justify-start">
-                <span className="h-px w-6 bg-primary/60 sm:w-8" aria-hidden />
-                <span>{aboutPage.eyebrow}</span>
-              </div>
+            <div className="grid items-center gap-10 md:grid-cols-[1.15fr_0.85fr] md:gap-12">
+              <div>
+                <p className="mb-3 inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.2em] text-primary">
+                  <span className="h-px w-6 bg-primary" aria-hidden />
+                  <span>{aboutPage.eyebrow}</span>
+                </p>
 
-              <h1 className="mx-auto max-w-[19ch] font-serif text-balance text-3xl font-normal leading-[1.1] tracking-tight text-foreground sm:text-4xl md:mx-0 md:text-5xl lg:text-[3rem]">
-                {aboutPage.titleLead}{" "}
-                <span className="block italic font-serif text-primary sm:inline">
-                  {aboutPage.titleAccent}
-                </span>
-              </h1>
+                <h1 className="max-w-[20ch] font-serif text-4xl font-normal leading-[1.1] tracking-tight text-foreground sm:text-5xl">
+                  {aboutPage.titleLead}{" "}
+                  <span className="italic text-primary">{aboutPage.titleAccent}</span>
+                </h1>
 
-              <p className="mx-auto mt-5 max-w-xl text-pretty text-base leading-[1.75] text-muted-foreground sm:text-lg md:mx-0">
-                {aboutPage.intro}
-              </p>
+                <p className="mt-5 max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg">
+                  {aboutPage.intro}
+                </p>
 
-              <div className="mt-8 flex flex-wrap items-center justify-center gap-3.5 sm:gap-4 md:justify-start">
-                <a href="#histoire" className={btnPrimary}>
-                  {aboutPage.primaryCta} <ArrowRight size={16} />
-                </a>
-                {cvUrl && (
-                  <a
-                    href={cvUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={`inline-flex items-center justify-center gap-2 rounded-full border border-border bg-background px-6 py-3.5 text-sm font-semibold text-foreground transition-colors hover:bg-muted ${focus}`}
-                  >
-                    <FileText size={16} /> Télécharger mon CV
+                <div className="mt-8 flex flex-wrap items-center gap-3.5">
+                  <a href="#histoire" className={btnPrimary}>
+                    {aboutPage.primaryCta} <ArrowRight size={16} />
                   </a>
-                )}
+                  <Link
+                    to="/services"
+                    className={`inline-flex items-center justify-center gap-2 rounded-full border border-border bg-card px-6 py-3.5 text-sm font-semibold text-foreground transition-colors hover:bg-muted ${focus}`}
+                  >
+                    Découvrir nos services
+                  </Link>
+                </div>
+              </div>
+
+              <div className="mx-auto w-full max-w-[240px] sm:max-w-[280px] md:max-w-[380px]">
+                <picture>
+                  <source srcSet={photo.webp} type="image/webp" />
+                  <img
+                    src={photo.fallback}
+                    alt="Landry Net — Administration systèmes, réseaux et développement web"
+                    width={800}
+                    height={1000}
+                    loading="eager"
+                    fetchPriority="high"
+                    decoding="async"
+                    className="aspect-[4/5] w-full rounded-[2rem] border border-border/80 object-cover object-[55%_18%] shadow-card"
+                  />
+                </picture>
               </div>
             </div>
-
-            <div className="order-1 mx-auto w-full max-w-[200px] sm:max-w-[220px] md:order-2 md:max-w-[390px]">
-              <picture>
-                <source srcSet={photo.webp} type="image/webp" />
-                <img
-                  src={photo.fallback}
-                  alt="Landry Kayoyo — Administrateur systèmes et réseaux, développeur web"
-                  width={800}
-                  height={800}
-                  loading="eager"
-                  fetchPriority="high"
-                  decoding="async"
-                  className="aspect-square w-full rounded-full object-cover object-[55%_18%] shadow-md md:aspect-[4/5] md:rounded-[2rem]"
-                />
-              </picture>
-            </div>
-          </div>
-        </header>
-
-        {/* rest of page remains unchanged */}
-        <section id="histoire" className="py-16 md:py-20 border-b border-border/60">
-          <div className={`${container} max-w-3xl`}>
-            <Reveal>
-              <div className="text-center">
-                <span className="inline-block rounded-full bg-primary/10 px-4 py-1 text-xs font-semibold uppercase tracking-widest text-primary">
-                  Mon histoire
-                </span>
-                <h2 className="mt-4 font-serif text-3xl sm:text-4xl font-normal tracking-tight text-foreground">
-                  La passion du concret,{" "}
-                  <span className="italic font-serif text-primary">l'exigence du terrain.</span>
-                </h2>
-              </div>
-            </Reveal>
-
-            <div className="mt-12 space-y-6 text-base sm:text-lg leading-[1.85] text-muted-foreground">
-              {aboutPage.storyParagraphs.map((paragraph, index) => (
-                <Reveal key={index}>
-                  <p>{paragraph}</p>
-                </Reveal>
-              ))}
-            </div>
-
-            <Reveal className="mt-14">
-              <div className="rounded-2xl border-l-4 border-primary bg-secondary/35 p-6 sm:p-8 backdrop-blur-sm">
-                <p className="text-sm font-medium uppercase tracking-wider text-primary">
-                  {aboutPage.quote.lead}
-                </p>
-                <p className="mt-2 font-serif text-xl sm:text-2xl font-normal leading-snug text-foreground">
-                  « {aboutPage.quote.accent} »
-                </p>
-              </div>
-            </Reveal>
           </div>
         </section>
 
-        <section className="bg-muted/30 py-16 md:py-20 border-b border-border/60">
-          <div className={container}>
-            <Reveal>
-              <div className="text-center max-w-2xl mx-auto">
-                <span className="inline-block rounded-full bg-primary/10 px-4 py-1 text-xs font-semibold uppercase tracking-widest text-primary">
-                  {aboutPage.pillars.eyebrow}
-                </span>
-                <h2 className="mt-4 font-serif text-3xl sm:text-4xl font-normal tracking-tight text-foreground">
-                  {aboutPage.pillars.title}{" "}
-                  <span className="italic font-serif text-primary">
-                    {aboutPage.pillars.accent}
-                  </span>
-                </h2>
-                <p className="mt-4 text-base text-muted-foreground leading-relaxed">
-                  {aboutPage.pillars.lead}
-                </p>
-              </div>
+        {/* Histoire & Vision */}
+        <section id="histoire" className="scroll-mt-24 border-b border-border/70 bg-card py-16 md:py-20">
+          <div className={`${container} max-w-4xl`}>
+            <Reveal className="text-center">
+              <span className="inline-block rounded-full bg-primary/10 px-4 py-1 text-xs font-semibold uppercase tracking-widest text-primary">
+                Notre approche
+              </span>
+              <h2 className="mt-4 font-serif text-3xl font-normal tracking-tight text-foreground sm:text-4xl">
+                La passion du concret,{" "}
+                <span className="italic text-primary">l&apos;exigence du terrain.</span>
+              </h2>
             </Reveal>
 
-            <div className="mt-14 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="mt-10 space-y-5 text-base leading-[1.85] text-muted-foreground sm:text-lg">
+              {aboutPage.storyParagraphs.map((paragraph, index) => (
+                <p key={index}>{paragraph}</p>
+              ))}
+            </div>
+
+            <div className="mt-12 rounded-2xl border-l-4 border-primary bg-muted/40 p-6 sm:p-8">
+              <p className="text-xs font-semibold uppercase tracking-wider text-primary">
+                {aboutPage.quote.lead}
+              </p>
+              <p className="mt-2 font-serif text-xl font-normal leading-snug text-foreground sm:text-2xl">
+                « {aboutPage.quote.accent} »
+              </p>
+            </div>
+          </div>
+        </section>
+
+        {/* Piliers d'expertise */}
+        <section className="border-b border-border/70 bg-muted/30 py-16 md:py-20">
+          <div className={container}>
+            <div className="mx-auto max-w-2xl text-center">
+              <span className="inline-block rounded-full bg-primary/10 px-4 py-1 text-xs font-semibold uppercase tracking-widest text-primary">
+                {aboutPage.pillars.eyebrow}
+              </span>
+              <h2 className="mt-4 font-serif text-3xl font-normal tracking-tight text-foreground sm:text-4xl">
+                {aboutPage.pillars.title}{" "}
+                <span className="italic text-primary">{aboutPage.pillars.accent}</span>
+              </h2>
+              <p className="mt-4 text-base leading-relaxed text-muted-foreground">
+                {aboutPage.pillars.lead}
+              </p>
+            </div>
+
+            <div className="mt-12 grid gap-6 md:grid-cols-3">
               {aboutPage.pillars.items.map((item, index) => {
                 const Icon = pillarIcons[index % pillarIcons.length];
                 return (
-                  <Reveal key={item.title}>
-                    <div className="pillar-card flex h-full flex-col justify-between rounded-3xl border border-border/70 bg-card p-7 shadow-sm transition-all duration-300 hover:border-primary/40 hover:shadow-card">
-                      <div>
-                        <div className="flex items-center justify-between">
-                          <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
-                            {item.tag}
-                          </span>
-                          <div className="grid h-10 w-10 place-items-center rounded-xl bg-secondary text-primary">
-                            <Icon size={20} aria-hidden />
-                          </div>
+                  <div
+                    key={item.title}
+                    className="flex h-full flex-col justify-between rounded-[28px] border border-border/70 bg-card p-7 shadow-xs transition-all duration-300 hover:border-primary/40 hover:shadow-card"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between">
+                        <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+                          {item.tag}
+                        </span>
+                        <div className="grid h-10 w-10 place-items-center rounded-xl bg-secondary text-primary">
+                          <Icon size={20} aria-hidden />
                         </div>
-
-                        <h3 className="mt-5 font-serif text-2xl font-medium text-foreground">
-                          {item.title}
-                        </h3>
-
-                        <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-                          {item.description}
-                        </p>
-
-                        <p className="mt-2.5 text-xs text-muted-foreground/80 leading-relaxed italic">
-                          {item.subtext}
-                        </p>
                       </div>
 
-                      <div className="mt-6 pt-5 border-t border-border/60">
-                        <Link
-                          to={item.linkHref}
-                          className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
-                        >
-                          {item.linkText}
-                        </Link>
-                      </div>
+                      <h3 className="mt-5 font-serif text-2xl font-medium text-foreground">{item.title}</h3>
+                      <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{item.description}</p>
+                      <p className="mt-2.5 text-xs italic leading-relaxed text-muted-foreground/80">{item.subtext}</p>
                     </div>
-                  </Reveal>
+
+                    <div className="mt-6 border-t border-border/60 pt-5">
+                      <Link
+                        to={item.linkHref === "/#projets" ? "/projets" : "/contact"}
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
+                      >
+                        {item.linkText}
+                      </Link>
+                    </div>
+                  </div>
                 );
               })}
             </div>
           </div>
         </section>
 
-        <section className="py-16 md:py-20">
-          <div className={`${container} max-w-3xl`}>
-            <Reveal>
-              <div className="text-center">
-                <span className="inline-block rounded-full bg-primary/10 px-4 py-1 text-xs font-semibold uppercase tracking-widest text-primary">
-                  {aboutPage.timeline.eyebrow}
-                </span>
-                <h2 className="mt-4 font-serif text-3xl sm:text-4xl font-normal tracking-tight text-foreground">
-                  {aboutPage.timeline.title}{" "}
-                  <span className="italic font-serif text-primary">
-                    {aboutPage.timeline.accent}
-                  </span>
-                </h2>
-              </div>
-            </Reveal>
+        {/* Étapes clés */}
+        <section className="border-b border-border/70 bg-background py-16 md:py-20">
+          <div className={`${container} max-w-4xl`}>
+            <div className="text-center">
+              <span className="inline-block rounded-full bg-primary/10 px-4 py-1 text-xs font-semibold uppercase tracking-widest text-primary">
+                {aboutPage.timeline.eyebrow}
+              </span>
+              <h2 className="mt-4 font-serif text-3xl font-normal tracking-tight text-foreground sm:text-4xl">
+                {aboutPage.timeline.title}{" "}
+                <span className="italic text-primary">{aboutPage.timeline.accent}</span>
+              </h2>
+            </div>
 
-            <div className="mt-14 space-y-6">
+            <div className="mt-12 space-y-5">
               {aboutPage.timeline.items.map((step) => (
-                <Reveal key={step.year}>
-                  <div className="group relative flex flex-col sm:flex-row gap-4 sm:gap-8 rounded-2xl border border-border/70 bg-card p-6 shadow-sm transition duration-300 hover:border-primary/40 hover:shadow-card">
-                    <div className="sm:w-32 shrink-0">
-                      <span className="font-serif text-2xl sm:text-3xl font-medium text-primary tracking-tight">
-                        {step.year}
-                      </span>
-                    </div>
-                    <div className="flex-1">
-                      <h3 className="font-serif text-xl font-medium text-foreground">
-                        {step.title}
-                      </h3>
-                      <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                        {step.text}
-                      </p>
-                    </div>
+                <div
+                  key={step.year}
+                  className="flex flex-col gap-3 rounded-2xl border border-border/70 bg-card p-6 shadow-xs sm:flex-row sm:gap-8"
+                >
+                  <div className="sm:w-32 shrink-0">
+                    <span className="font-serif text-2xl font-medium tracking-tight text-primary sm:text-3xl">
+                      {step.year}
+                    </span>
                   </div>
-                </Reveal>
+                  <div className="flex-1">
+                    <h3 className="font-serif text-xl font-medium text-foreground">{step.title}</h3>
+                    <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{step.text}</p>
+                  </div>
+                </div>
               ))}
             </div>
           </div>
         </section>
 
-        <section className="relative overflow-hidden bg-hero py-16 text-ink-foreground md:py-20">
-          <div className="bg-grid pointer-events-none absolute inset-0" aria-hidden />
-          <div className={`${container} relative text-center`}>
-            <Reveal className="mx-auto max-w-2xl">
-              <span className="inline-block rounded-full border border-white/20 bg-white/10 px-4 py-1 text-xs font-semibold uppercase tracking-widest text-white/90">
+        {/* CTA final clair */}
+        <section className="bg-card py-16 md:py-20">
+          <div className={`${container} text-center`}>
+            <div className="mx-auto max-w-2xl">
+              <span className="inline-block rounded-full border border-primary/20 bg-primary/5 px-4 py-1 text-xs font-semibold uppercase tracking-widest text-primary">
                 {aboutPage.cta.eyebrow}
               </span>
-              <h2 className="mt-5 font-serif text-3xl sm:text-4xl md:text-5xl font-normal leading-tight">
+              <h2 className="mt-5 font-serif text-3xl font-normal leading-tight text-foreground sm:text-4xl md:text-5xl">
                 {aboutPage.cta.title}{" "}
-                <span className="italic font-serif text-primary-glow">
-                  {aboutPage.cta.accent}
-                </span>
+                <span className="italic text-primary">{aboutPage.cta.accent}</span>
               </h2>
-              <p className="mt-5 text-base sm:text-lg leading-relaxed text-ink-foreground/80">
+              <p className="mt-5 text-base leading-relaxed text-muted-foreground sm:text-lg">
                 {aboutPage.cta.lead}
               </p>
-              <div className="mt-9 flex flex-wrap justify-center gap-4">
+              <div className="mt-8 flex flex-wrap justify-center gap-4">
                 <Link to="/contact" className={btnPrimary}>
-                  {aboutPage.cta.primary}
+                  Demander un devis <ArrowRight size={16} />
                 </Link>
                 <Link
-                  to="/"
-                  hash="projets"
-                  className={`inline-flex items-center justify-center gap-2 rounded-full border border-white/25 bg-white/10 px-6 py-3.5 text-sm font-semibold text-white backdrop-blur-md transition duration-300 hover:bg-white/15 hover:border-white/35 ${focus}`}
+                  to="/projets"
+                  className={`inline-flex items-center justify-center gap-2 rounded-full border border-border bg-background px-6 py-3.5 text-sm font-semibold text-foreground transition-colors hover:bg-muted ${focus}`}
                 >
-                  {aboutPage.cta.secondary}
+                  Voir les réalisations
                 </Link>
               </div>
-            </Reveal>
+            </div>
           </div>
         </section>
       </main>
-
       <Footer />
     </div>
   );
 }
+
+export default APropos;

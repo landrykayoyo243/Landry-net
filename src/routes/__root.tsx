@@ -12,6 +12,7 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { NotFoundPage, ServerErrorPage } from "@/components/portfolio/ErrorPage";
 import { ImageFallback, OfflineBanner } from "@/components/portfolio/AppStatus";
+import { NewsletterPopup } from "@/components/portfolio/NewsletterPopup";
 import { isPreviewDeployment } from "@/lib/siteConfig";
 import { DEFAULT_ROBOTS } from "@/lib/seo";
 
@@ -97,6 +98,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <Outlet />
+      <NewsletterPopup />
       <OfflineBanner />
       <ImageFallback />
     </QueryClientProvider>

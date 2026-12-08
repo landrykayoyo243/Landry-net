@@ -50,7 +50,6 @@ import {
   TableInsertDialog,
 } from "./EditorModals";
 import { ProjectPreviewModal } from "./ProjectPreviewModal";
-import { ProjectAiAssistant } from "./ProjectAiAssistant";
 
 export interface ProjectEditorProps {
   row: ProjectRow | BlogPostRow | null;
@@ -179,6 +178,7 @@ export function ProjectEditor({
   const [saving, setSaving] = useState(false);
   const [lastSaved, setLastSaved] = useState<Date | null>(null);
   const savingRef = useRef(false);
+  const bypassBlockerRef = useRef(false);
 
   // Instance de l'éditeur Tiptap
   const [editorInstance, setEditorInstance] = useState<Editor | null>(null);
@@ -189,7 +189,6 @@ export function ProjectEditor({
   const [showVideoDialog, setShowVideoDialog] = useState(false);
   const [showTableDialog, setShowTableDialog] = useState(false);
   const [showPreviewModal, setShowPreviewModal] = useState(false);
-  const [showAiAssistant, setShowAiAssistant] = useState(false);
   // Dialog de confirmation de sortie (remplace window.confirm)
   const [showLeaveDialog, setShowLeaveDialog] = useState(false);
   const pendingBlockerRef = useRef<(() => void) | null>(null);
@@ -398,6 +397,7 @@ export function ProjectEditor({
         if (!id && res.data?.id) {
           setId(res.data.id);
           if (!asModal) {
+            bypassBlockerRef.current = true;
             const redirectPath = isBlog ? "/admin/blog/$id" : "/admin/projets/$id";
             navigate({ to: redirectPath as any, params: { id: res.data.id }, replace: true });
           }
@@ -428,20 +428,20 @@ export function ProjectEditor({
     ]
   );
 
-  // ── Sauvegarde automatique des brouillons (toutes les 4 secondes d'inactivité) ──
+  // ── Sauvegarde automatique des brouillons existants (toutes les 4 secondes d'inactivité) ──
   useEffect(() => {
-    if (!dirty || settings.status !== "draft" || asModal) return;
+    if (!id || !dirty || settings.status !== "draft" || asModal) return;
     const timer = setTimeout(() => {
       void save({ silent: true });
     }, 4000);
     return () => clearTimeout(timer);
-  }, [dirty, settings.status, asModal, save]);
+  }, [id, dirty, settings.status, asModal, save]);
 
   // ── Protection contre la perte de modifications non enregistrées ──
   // Utilise un AlertDialog React élégant au lieu du window.confirm natif du navigateur
   const blocker = useBlocker({
-    shouldBlockFn: () => !asModal && dirty,
-    enableBeforeUnload: () => !asModal && dirty,
+    shouldBlockFn: () => !asModal && dirty && !bypassBlockerRef.current,
+    enableBeforeUnload: () => !asModal && dirty && !bypassBlockerRef.current,
   });
 
   // Quand le routeur tente de bloquer la navigation, on affiche notre dialog custom
@@ -577,15 +577,27 @@ export function ProjectEditor({
               </Button>
             ) : (
               <Button
-                asChild
+                type="button"
                 variant="ghost"
                 size="icon"
                 className="h-8 w-8 rounded-full text-muted-foreground hover:text-foreground shrink-0 cursor-pointer"
                 title={isBlog ? "Tous les articles" : "Tous les projets"}
+                onClick={() => {
+                  const target = isBlog ? "/admin/blog" : "/admin/projets";
+                  if (!dirty) {
+                    bypassBlockerRef.current = true;
+                    navigate({ to: target as any });
+                  } else {
+                    pendingBlockerRef.current = () => {
+                      bypassBlockerRef.current = true;
+                      setDirty(false);
+                      navigate({ to: target as any });
+                    };
+                    setShowLeaveDialog(true);
+                  }
+                }}
               >
-                <Link to={(isBlog ? "/admin/blog" : "/admin/projets") as any}>
-                  <ArrowLeft size={18} />
-                </Link>
+                <ArrowLeft size={18} />
               </Button>
             )}
 
@@ -619,19 +631,6 @@ export function ProjectEditor({
 
           {/* Côté droit : Actions rapides */}
           <div className="flex items-center gap-1.5 sm:gap-2">
-            {/* Assistant IA */}
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setShowAiAssistant(true)}
-              className="h-8 px-2.5 text-xs gap-1.5 border-primary/30 text-primary hover:bg-primary/10 shadow-2xs cursor-pointer"
-              title="Générer ou enrichir avec l'IA"
-            >
-              <Sparkles size={14} />
-              <span className="hidden md:inline font-semibold">Assistant IA</span>
-            </Button>
-
             {/* Aperçu */}
             <Button
               type="button"
@@ -822,59 +821,6 @@ export function ProjectEditor({
         entityType={entityType}
       />
 
-      <ProjectAiAssistant
-        open={showAiAssistant}
-        onOpenChange={setShowAiAssistant}
-        projectData={{
-          title,
-          tag: settings.tag,
-          intro: settings.intro,
-          summary: settings.summary,
-          technologies: settings.technologies,
-          content: [],
-        }}
-        onApplySummary={(aiIntro, aiSummary) => {
-          setSettings((prev) => ({
-            ...prev,
-            ...(aiIntro ? { intro: aiIntro.trim() } : {}),
-            ...(aiSummary ? { summary: aiSummary.trim() } : {}),
-          }));
-          setDirty(true);
-        }}
-        onApplyTechnologies={(aiTechs) => {
-          setSettings((prev) => ({ ...prev, technologies: aiTechs }));
-          setDirty(true);
-        }}
-        onApplyCaseStudyBlocks={(blocks, opts) => {
-          const { html: convertedHtml } = legacyBlocksToHtml(blocks);
-          if (opts?.replace) {
-            setHtmlContent(convertedHtml);
-            if (editorInstance) editorInstance.commands.setContent(convertedHtml, false);
-          } else {
-            const combined = htmlContent + "\n" + convertedHtml;
-            setHtmlContent(combined);
-            if (editorInstance) editorInstance.commands.setContent(combined, false);
-          }
-          setDirty(true);
-        }}
-        onAppendSingleSection={(secTitle, secContent) => {
-          const richBlocks = sectionTextToRichBlocks(secTitle, secContent);
-          const { html: convertedHtml } = legacyBlocksToHtml(richBlocks);
-          const combined = htmlContent ? `${htmlContent}\n${convertedHtml}` : convertedHtml;
-          setHtmlContent(combined);
-          if (editorInstance) editorInstance.commands.setContent(combined, false);
-          setDirty(true);
-        }}
-        onApplySeo={(seoTitle, seoDesc) => {
-          setSettings((prev) => ({
-            ...prev,
-            seo_title: seoTitle.trim(),
-            seo_description: seoDesc.trim(),
-          }));
-          setDirty(true);
-        }}
-      />
-
       {/* ── Dialog de confirmation de sortie (remplace window.confirm générique) ── */}
       <AlertDialog
         open={showLeaveDialog}
@@ -912,10 +858,13 @@ export function ProjectEditor({
             <AlertDialogAction
               className="flex-1 rounded-xl bg-destructive text-destructive-foreground hover:bg-destructive/90 cursor-pointer"
               onClick={() => {
+                bypassBlockerRef.current = true;
+                setDirty(false);
                 setShowLeaveDialog(false);
                 const proceed = pendingBlockerRef.current;
                 pendingBlockerRef.current = null;
                 if (proceed) proceed();
+                else navigate({ to: (isBlog ? "/admin/blog" : "/admin/projets") as any });
               }}
             >
               Quitter sans enregistrer

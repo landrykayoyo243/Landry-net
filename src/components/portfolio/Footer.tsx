@@ -19,19 +19,20 @@ export function Footer() {
               <span className="font-sans text-xl font-bold uppercase tracking-wide"><span className="text-primary">Landry</span>{" "}<span className="text-white">Net</span></span>
             </Link>
             <p className="max-w-sm text-sm leading-relaxed text-ink-foreground/75">
-              Administrateur systèmes & réseaux et développeur web à {profile.location}. Conception d'infrastructures résilientes et d'outils web sécurisés.
+              Solutions en administration systèmes, réseaux, cybersécurité et développement web à {profile.location}.
             </p>
-            <div className="pt-2"><span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs text-ink-foreground/80"><span className="h-1.5 w-1.5 rounded-full bg-primary-glow animate-pulse" />Disponible pour missions & postes</span></div>
+            <div className="pt-2"><span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs text-ink-foreground/80"><span className="h-1.5 w-1.5 rounded-full bg-primary-glow animate-pulse" />Disponible pour vos projets & infrastructures</span></div>
           </div>
 
           <div>
             <p className="mb-4 text-xs font-semibold uppercase tracking-widest text-primary">Navigation</p>
             <ul className="space-y-2.5 text-sm">
               <li><Link to="/" className="text-ink-foreground/70 transition-colors hover:text-white">Accueil</Link></li>
-              <li><Link to="/a-propos" className="text-ink-foreground/70 transition-colors hover:text-white">Mon histoire & Vision</Link></li>
-              <li><Link to="/projets" className="text-ink-foreground/70 transition-colors hover:text-white">Toutes les réalisations</Link></li>
+              <li><Link to="/services" className="text-ink-foreground/70 transition-colors hover:text-white">Nos services</Link></li>
+              <li><Link to="/projets" className="text-ink-foreground/70 transition-colors hover:text-white">Réalisations</Link></li>
               <li><Link to="/blog" className="text-ink-foreground/70 transition-colors hover:text-white">Blog</Link></li>
-              <li><Link to="/" hash="contact" className="text-ink-foreground/70 transition-colors hover:text-white">Me contacter</Link></li>
+              <li><Link to="/a-propos" className="text-ink-foreground/70 transition-colors hover:text-white">À propos</Link></li>
+              <li><Link to="/contact" className="text-ink-foreground/70 transition-colors hover:text-white">Demander un devis</Link></li>
             </ul>
           </div>
 
@@ -50,7 +51,15 @@ export function Footer() {
         </div>
 
         <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-white/10 pt-6 text-xs text-ink-foreground/60 sm:flex-row">
-          <p className="flex items-center gap-2"><span>© {new Date().getFullYear()} Landry Kayoyo.</span><span>·</span><span>{profile.location}</span></p>
+          <p className="flex flex-wrap items-center justify-center gap-2">
+            <span>© {new Date().getFullYear()} Landry Net.</span>
+            <span>·</span>
+            <span>{profile.location}</span>
+            <span>·</span>
+            <Link to="/mentions-legales" className="hover:text-white transition-colors">Mentions légales</Link>
+            <span>·</span>
+            <Link to="/confidentialite" className="hover:text-white transition-colors">Confidentialité</Link>
+          </p>
           <button type="button" onClick={scrollToTop} className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-ink-foreground/70 transition-all duration-200 hover:border-primary/40 hover:text-white">
             <ArrowUp size={13} /> Remonter
           </button>

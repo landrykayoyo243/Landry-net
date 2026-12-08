@@ -126,9 +126,13 @@ export const Route = createFileRoute("/sitemap.xml")({
 
         const pages: SitemapPage[] = [
           { loc: `${baseUrl}/`, lastmod: today, priority: "1.0", changefreq: "weekly", images: [`${baseUrl}/landry-a-propos.webp`] },
+          { loc: `${baseUrl}/services`, lastmod: today, priority: "0.9", changefreq: "weekly" },
           { loc: `${baseUrl}/projets`, lastmod: today, priority: "0.9", changefreq: "weekly" },
           { loc: `${baseUrl}/blog`, lastmod: today, priority: "0.9", changefreq: "weekly" },
           { loc: `${baseUrl}/a-propos`, lastmod: today, priority: "0.8", changefreq: "monthly", images: [`${baseUrl}/landry-a-propos.webp`] },
+          { loc: `${baseUrl}/contact`, lastmod: today, priority: "0.8", changefreq: "monthly" },
+          { loc: `${baseUrl}/mentions-legales`, lastmod: today, priority: "0.3", changefreq: "yearly" },
+          { loc: `${baseUrl}/confidentialite`, lastmod: today, priority: "0.3", changefreq: "yearly" },
           ...publishedProjects.map((project): SitemapPage => ({
             loc: `${baseUrl}/projets/${project.slug}`,
             lastmod: project.lastmod,

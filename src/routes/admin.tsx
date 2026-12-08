@@ -1,7 +1,7 @@
 import { createFileRoute, Link, Outlet, redirect, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { Award, BookOpen, BrainCircuit, Briefcase, Building2, Camera, FileText, FolderKanban, KeyRound, LayoutDashboard, LogOut, Menu, MessageSquare, PanelLeftClose, PanelLeftOpen, ShieldCheck, UserCog } from "lucide-react";
+import { BookOpen, Bot, FolderKanban, KeyRound, Layers, LayoutDashboard, LogOut, Mail, Menu, MessageSquare, PanelLeftClose, PanelLeftOpen, ShieldCheck, UserCog, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Toaster } from "@/components/ui/sonner";
@@ -27,16 +27,14 @@ export const Route = createFileRoute("/admin")({
 
 const links = [
   { to: "/admin", label: "Tableau de bord", icon: LayoutDashboard, exact: true },
-  { to: "/admin/messages", label: "Messages", icon: MessageSquare },
-  { to: "/admin/projets", label: "Projets", icon: FolderKanban },
+  { to: "/admin/messages", label: "Messages & Devis", icon: MessageSquare },
+  { to: "/admin/accueil", label: "Page d'accueil", icon: Layers },
+  { to: "/admin/services", label: "Services", icon: Wrench },
+  { to: "/admin/projets", label: "Réalisations", icon: FolderKanban },
   { to: "/admin/blog", label: "Blog", icon: BookOpen },
-  { to: "/admin/immersion", label: "Immersion terrain", icon: Camera },
-  { to: "/admin/parcours", label: "Parcours", icon: Briefcase },
-  { to: "/admin/certifications", label: "Certifications", icon: Award },
-  { to: "/admin/organisations", label: "Organisations", icon: Building2 },
-  { to: "/admin/medias", label: "Mon CV", icon: FileText },
-  { to: "/admin/ia", label: "Assistant IA", icon: BrainCircuit },
-  { to: "/admin/parametres", label: "Paramètres & Secrets", icon: KeyRound },
+  { to: "/admin/newsletter", label: "Newsletter", icon: Mail },
+  { to: "/admin/telegram", label: "Telegram & Bot", icon: Bot },
+  { to: "/admin/parametres", label: "Secrets & Sécurité", icon: KeyRound },
   { to: "/admin/journal", label: "Journal d'audit", icon: ShieldCheck },
   { to: "/admin/compte", label: "Mon compte", icon: UserCog },
 ] as const;
@@ -182,7 +180,6 @@ function AdminLayout() {
     if (typeof window !== "undefined") {
       const saved = localStorage.getItem("admin_sidebar_open");
       if (saved !== null) return saved === "true";
-      if (isEditor) return false;
     }
     return true;
   });
@@ -222,15 +219,13 @@ function AdminLayout() {
         </div>
       </aside>
 
-      {!isEditor && (
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-border bg-card px-4 lg:hidden">
-          <Link to="/admin" className="flex items-center gap-2">
-            <img src={logo.url} alt="" width={880} height={880} className="h-8 w-8 rounded-md" />
-            <span className="font-bold uppercase tracking-wide"><span className="text-primary">Landry</span> Net</span>
-          </Link>
-          <Button variant="ghost" size="icon" className="h-11 w-11 cursor-pointer" aria-label="Ouvrir le menu" onClick={() => setOpen(true)}><Menu /></Button>
-        </header>
-      )}
+      <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-border bg-card px-4 lg:hidden">
+        <Link to="/admin" className="flex items-center gap-2">
+          <img src={logo.url} alt="" width={880} height={880} className="h-8 w-8 rounded-md" />
+          <span className="font-bold uppercase tracking-wide"><span className="text-primary">Landry</span> Net</span>
+        </Link>
+        <Button variant="ghost" size="icon" className="h-11 w-11 cursor-pointer" aria-label="Ouvrir le menu" onClick={() => setOpen(true)}><Menu /></Button>
+      </header>
 
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent side="left" className="w-72 p-0">
@@ -240,11 +235,11 @@ function AdminLayout() {
       </Sheet>
 
       <main
-        className={`min-w-0 transition-all duration-300 ease-in-out ${
+        className={`min-w-0 overflow-x-hidden ${
           sidebarOpen ? "lg:pl-64" : "lg:pl-16"
-        } ${isEditor ? "h-screen overflow-hidden" : "overflow-x-hidden"}`}
+        }`}
       >
-        <div className={isEditor ? "w-full h-full min-w-0" : "mx-auto w-full max-w-5xl px-3 sm:px-6 py-4 sm:py-6 lg:py-10 min-w-0"}>
+        <div className={isEditor ? "mx-auto w-full max-w-7xl px-3 sm:px-6 py-3 sm:py-5 min-w-0" : "mx-auto w-full max-w-5xl px-3 sm:px-6 py-4 sm:py-6 lg:py-10 min-w-0"}>
           <Outlet />
         </div>
       </main>

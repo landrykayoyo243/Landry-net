@@ -1,13 +1,11 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import {
   Menu,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { nav, profile } from "@/content/portfolio";
-import { cvUrlQuery } from "@/lib/content.queries";
+import { nav } from "@/content/portfolio";
 
 const logo = { url: "/landry-net-logo.jpg" };
 
@@ -20,8 +18,6 @@ export function Header() {
   const [progress, setProgress] = useState(0);
   const menuRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
-  const cvUrlQ = useQuery(cvUrlQuery);
-  const cvUrl = cvUrlQ.data ?? profile.cvUrl;
 
   // Détection du scroll fluide et non-bloquante (100% rAF + passive)
   useEffect(() => {
@@ -154,19 +150,9 @@ export function Header() {
 
         {/* CTA Desktop & Bouton burger Mobile */}
         <div className="flex items-center gap-2.5">
-          {cvUrl && (
-            <span className="hidden md:inline-flex">
-              <Button asChild variant="outline" size="sm" className="rounded-full px-3.5 gap-1.5 border-border hover:border-primary/50 text-foreground">
-                <a href={cvUrl} target="_blank" rel="noopener noreferrer">
-                  <span>Mon CV</span>
-                </a>
-              </Button>
-            </span>
-          )}
-
           <span className="hidden sm:inline-flex">
             <Button asChild className="rounded-full bg-gradient-primary px-5 shadow-sm">
-              <Link to="/contact">Me contacter</Link>
+              <Link to="/contact">Demander un devis</Link>
             </Button>
           </span>
 
@@ -248,18 +234,12 @@ export function Header() {
               );
             })}
 
-            {/* Lien direct de téléchargement du CV sur le menu mobile */}
-            {cvUrl && (
-              <a
-                href={cvUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => setOpen(false)}
-                className="mt-3 flex min-h-12 items-center rounded-lg border-t border-border/60 px-3 pt-3 text-sm font-medium text-muted-foreground transition-colors hover:text-primary"
-              >
-                Télécharger mon CV
-              </a>
-            )}
+            {/* Bouton CTA mobile */}
+            <div className="pt-3">
+              <Button asChild className="w-full rounded-full bg-gradient-primary shadow-sm" onClick={() => setOpen(false)}>
+                <Link to="/contact">Demander un devis</Link>
+              </Button>
+            </div>
           </nav>
         </div>
       </div>

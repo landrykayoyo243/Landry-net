@@ -26,7 +26,6 @@ import { toast } from "sonner";
 import { slugify } from "@/lib/blocks";
 import { uploadProjectImage } from "@/lib/admin-data";
 import { compressImageBeforeUpload } from "@/lib/cloudinary";
-import { adminApi } from "@/lib/admin-api-client";
 import type { ProjectGalleryItem } from "@/lib/project-content";
 
 export interface ProjectSidePanelData {
@@ -102,59 +101,6 @@ export function ProjectSidePanel({
     } finally {
       setUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
-    }
-  };
-
-  const [generatingSeo, setGeneratingSeo] = useState(false);
-
-  const handleGenerateAiSeo = async () => {
-    if (!projectTitle.trim() && !projectHtml.trim()) {
-      toast.error("Veuillez d'abord saisir un titre ou un paragraphe.");
-      return;
-    }
-
-    setGeneratingSeo(true);
-    const toastId = toast.loading("Génération du SEO...");
-
-    try {
-      const plainText = projectHtml.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 3000);
-
-      const prompt = `Projet: "${projectTitle || "Nouveau projet"}"
-Catégorie: ${data.tag || "Technologie"}
-Technologies: ${data.technologies.join(", ") || "Non spécifiées"}
-Contenu :
-${plainText || "Projet en cours de rédaction."}
-
-Rédige des métadonnées SEO captivantes et professionnelles.`;
-
-      const systemInstruction = `Tu es un expert SEO. Génère un JSON strict :
-{"seo_title": "titre 50-60 car.", "seo_description": "description 140-160 car."}`;
-
-      const res = await adminApi.generateAiText({
-        prompt,
-        systemInstruction,
-        temperature: 0.7,
-      });
-
-      const cleanJson = res.text.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
-      const parsed = JSON.parse(cleanJson);
-
-      if (parsed.seo_title && parsed.seo_description) {
-        onChange({
-          seo_title: parsed.seo_title.trim(),
-          seo_description: parsed.seo_description.trim(),
-          summary: parsed.seo_description.trim(),
-        });
-        toast.success("SEO généré avec succès !", { id: toastId });
-        setOpenSections((prev) => ({ ...prev, seo: true }));
-      } else {
-        throw new Error("Réponse inattendue.");
-      }
-    } catch (err) {
-      console.error(err);
-      toast.error(err instanceof Error ? err.message : "Erreur génération SEO.", { id: toastId });
-    } finally {
-      setGeneratingSeo(false);
     }
   };
 
@@ -278,18 +224,6 @@ Rédige des métadonnées SEO captivantes et professionnelles.`;
               {openSections["seo"] ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
             </span>
           </button>
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            disabled={generatingSeo}
-            onClick={handleGenerateAiSeo}
-            className="h-7 px-2 text-[11px] font-medium gap-1.5 text-primary hover:bg-primary/10 cursor-pointer"
-            title="Générer avec l'IA"
-          >
-            {generatingSeo ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} />}
-            Générer
-          </Button>
         </div>
 
         {openSections["seo"] && (

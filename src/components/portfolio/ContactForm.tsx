@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from "react";
 import { z } from "zod";
+import { useQuery } from "@tanstack/react-query";
 import { CheckCircle2, MessageSquare, Send } from "lucide-react";
 import { profile } from "@/content/portfolio";
+import { servicesQuery } from "@/lib/site-modules.queries";
 import { errorBtn } from "@/components/portfolio/ErrorPage";
 import { Button } from "@/components/ui/button";
 import {
@@ -11,11 +13,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import "./contact-section.css";
 
 const schema = z.object({
   name: z.string().trim().min(1, "Veuillez indiquer votre nom").max(100, "100 caractères maximum"),
   email: z.string().trim().min(1, "Veuillez indiquer votre email").email("Adresse email invalide").max(255, "255 caractères maximum"),
+  organization: z.string().trim().max(120, "120 caractères maximum").optional(),
+  service: z.string().trim().max(120).optional(),
   subject: z.string().trim().min(1, "Veuillez préciser l'objet").max(200, "200 caractères maximum"),
   message: z.string().trim().min(10, "Message trop court (10 caractères minimum)").max(3000, "3000 caractères maximum"),
 });
@@ -23,9 +26,9 @@ const schema = z.object({
 type Errors = Partial<Record<"name" | "email" | "subject" | "message", string>>;
 
 const fieldBase =
-  "w-full rounded-lg border border-input bg-white px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/70 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary sm:px-4 sm:py-3 sm:text-base";
+  "w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/70 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary sm:px-4 sm:py-3 sm:text-base";
 
-async function sendMessage(data: z.infer<typeof schema>) {
+async function sendMessage(data: { name: string; email: string; subject: string; message: string }) {
   const response = await fetch("/api/contact", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -38,7 +41,9 @@ async function sendMessage(data: z.infer<typeof schema>) {
   }
 }
 
-export function ContactForm() {
+export function ContactForm({ defaultService }: { defaultService?: string }) {
+  const { data: services = [] } = useQuery(servicesQuery);
+  const [selectedService, setSelectedService] = useState(defaultService ?? "");
   const [errors, setErrors] = useState<Errors>({});
   const [status, setStatus] = useState<"idle" | "sending" | "sent" | "failed">("idle");
   const [serverError, setServerError] = useState<string | null>(null);
@@ -67,11 +72,26 @@ export function ContactForm() {
     setServerError(null);
     setStatus("sending");
     try {
-      await sendMessage(result.data);
+      const serviceTitle = services.find((s) => s.slug === result.data.service)?.title || result.data.service;
+      const metaLines = [
+        result.data.organization ? `Organisation : ${result.data.organization}` : null,
+        serviceTitle ? `Service souhaité : ${serviceTitle}` : null,
+      ].filter(Boolean);
+      const composedMessage = metaLines.length > 0
+        ? `${metaLines.join("\n")}\n\n${result.data.message}`
+        : result.data.message;
+
+      await sendMessage({
+        name: result.data.name,
+        email: result.data.email,
+        subject: result.data.subject,
+        message: composedMessage.slice(0, 3000),
+      });
       setSentInfo({ name: result.data.name, subject: result.data.subject });
       setStatus("sent");
       setConfirmOpen(true);
       form.reset();
+      setSelectedService("");
     } catch (error) {
       console.error(error);
       setServerError(error instanceof Error ? error.message : "Erreur lors de l'envoi");
@@ -84,18 +104,36 @@ export function ContactForm() {
       <form onSubmit={onSubmit} noValidate className="space-y-3 sm:space-y-4">
         <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
           <div>
-    
- 
-
             <input id="name" name="name" type="text" autoComplete="name" placeholder="Votre nom" className={fieldBase} aria-invalid={!!errors.name} aria-describedby={errors.name ? "name-err" : undefined} />
             {errors.name && <p id="name-err" className="mt-1 text-xs font-medium text-destructive">{errors.name}</p>}
           </div>
           <div>
-
-
-            
             <input id="email" name="email" type="email" autoComplete="email" placeholder="votre.email@exemple.com" className={fieldBase} aria-invalid={!!errors.email} aria-describedby={errors.email ? "email-err" : undefined} />
             {errors.email && <p id="email-err" className="mt-1 text-xs font-medium text-destructive">{errors.email}</p>}
+          </div>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
+          <div>
+            <input id="organization" name="organization" type="text" autoComplete="organization" placeholder="Organisation / Entreprise (optionnel)" className={fieldBase} />
+          </div>
+          <div>
+            <select
+              id="service"
+              name="service"
+              value={selectedService}
+              onChange={(e) => setSelectedService(e.target.value)}
+              className={fieldBase}
+              aria-label="Service concerné"
+            >
+              <option value="">Type de besoin (optionnel)</option>
+              {services.map((s) => (
+                <option key={s.id} value={s.slug}>
+                  {s.title}
+                </option>
+              ))}
+              <option value="autre">Autre demande</option>
+            </select>
           </div>
         </div>
 

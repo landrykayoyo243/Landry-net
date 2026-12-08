@@ -44,38 +44,6 @@ export interface AuditLogResponse {
   };
 }
 
-export interface AiSkill {
-  id: string;
-  slug: string;
-  title: string;
-  description: string;
-  content: string;
-  is_system: boolean;
-  is_active: boolean;
-  version: number;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface AiSkillVersion {
-  id: string;
-  skill_id: string;
-  version: number;
-  title: string;
-  content: string;
-  created_at: string;
-}
-
-export interface AdminActionExecuted {
-  type: "create_project_draft" | "create_experience" | "create_certification";
-  entity: "project" | "experience" | "certification";
-  id: string;
-  title: string;
-  slug?: string;
-  status: "draft" | "published";
-  editUrl?: string;
-}
-
 export const adminApi = {
   /** Récupérer la liste des secrets (métadonnées uniquement) */
   async listSecrets(): Promise<AdminSecretMeta[]> {
@@ -159,92 +127,6 @@ export const adminApi = {
     return json as AuditLogResponse;
   },
 
-  /** Récupérer la configuration de l'IA, l'utilisation du jour et les modèles disponibles */
-  async getAiData(): Promise<{
-    config: {
-      model: string;
-      daily_request_limit: number;
-      max_prompt_chars: number;
-      allow_contact_messages: boolean;
-    };
-    usage: {
-      day: string;
-      request_count: number;
-      daily_limit: number;
-      remaining: number;
-    };
-    models: Array<{
-      id: string;
-      name: string;
-      displayName: string;
-      description: string;
-      recommended: boolean;
-    }>;
-  }> {
-    const headers = await getAuthHeaders();
-    const res = await fetch("/api/admin/ai", { headers });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.error || "Impossible de charger les données IA.");
-    return json;
-  },
-
-  /** Tester la connexion avec Google Gemini */
-  async testAiConnection(): Promise<{
-    ok: boolean;
-    model: string;
-    latencyMs: number;
-    message: string;
-  }> {
-    const headers = await getAuthHeaders();
-    const res = await fetch("/api/admin/ai?action=test", {
-      method: "POST",
-      headers,
-    });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.message || json.error || "Échec du test de connexion IA.");
-    return json;
-  },
-
-  /** Mettre à jour la configuration et les plafonds de l'IA */
-  async updateAiConfig(config: {
-    model: string;
-    daily_request_limit: number;
-    max_prompt_chars: number;
-    allow_contact_messages: boolean;
-  }): Promise<void> {
-    const headers = await getAuthHeaders();
-    const res = await fetch("/api/admin/ai?action=config", {
-      method: "POST",
-      headers,
-      body: JSON.stringify(config),
-    });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.error || "Impossible de mettre à jour la configuration IA.");
-  },
-
-  /** Génération de texte IA (passerelle unique) */
-  async generateAiText(params: {
-    prompt: string;
-    systemInstruction?: string;
-    modelOverride?: string;
-    temperature?: number;
-    isContactMessage?: boolean;
-  }): Promise<{
-    text: string;
-    model: string;
-    tokensUsed?: number;
-  }> {
-    const headers = await getAuthHeaders();
-    const res = await fetch("/api/admin/ai?action=generate", {
-      method: "POST",
-      headers,
-      body: JSON.stringify(params),
-    });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.error || "Échec de la génération IA.");
-    return json;
-  },
-
   /** Tester l'envoi d'une notification Telegram */
   async testTelegram(): Promise<{ success: boolean; message: string }> {
     const headers = await getAuthHeaders();
@@ -257,95 +139,25 @@ export const adminApi = {
     return json;
   },
 
-  // ── PHASE C : Skills IA ──────────────────────────────────────────────────
-
-  /** Lister tous les skills */
-  async listSkills(): Promise<AiSkill[]> {
+  /** Consulter l'état du webhook BotFather */
+  async getTelegramWebhook(): Promise<{ url?: string; pending_update_count?: number; last_error_message?: string }> {
     const headers = await getAuthHeaders();
-    const res = await fetch("/api/admin/skills", { headers });
+    const res = await fetch("/api/admin/telegram", { headers });
     const json = await res.json();
-    if (!res.ok) throw new Error(json.error || "Impossible de charger les skills.");
-    return json.skills as AiSkill[];
+    if (!res.ok) throw new Error(json.error || "Impossible de vérifier le webhook Telegram.");
+    return json.webhook ?? {};
   },
 
-  /** Récupérer l'historique des versions d'un skill */
-  async getSkillVersions(id: string): Promise<AiSkillVersion[]> {
+  /** Activer/mettre à jour le webhook BotFather */
+  async setTelegramWebhook(webhookUrl?: string): Promise<{ success: boolean; webhookUrl: string; message: string }> {
     const headers = await getAuthHeaders();
-    const res = await fetch(`/api/admin/skills?id=${id}`, { headers });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.error || "Impossible de charger l'historique.");
-    return json.versions as AiSkillVersion[];
-  },
-
-  /** Créer un nouveau skill */
-  async createSkill(data: { slug: string; title: string; description: string; content: string }): Promise<AiSkill> {
-    const headers = await getAuthHeaders();
-    const res = await fetch("/api/admin/skills", { method: "POST", headers, body: JSON.stringify(data) });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.error || "Impossible de créer le skill.");
-    return json.skill as AiSkill;
-  },
-
-  /** Mettre à jour un skill */
-  async updateSkill(data: { id: string; title?: string; description?: string; content?: string; is_active?: boolean }): Promise<AiSkill> {
-    const headers = await getAuthHeaders();
-    const res = await fetch("/api/admin/skills", { method: "PATCH", headers, body: JSON.stringify(data) });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.error || "Impossible de modifier le skill.");
-    return json.skill as AiSkill;
-  },
-
-  /** Supprimer un skill */
-  async deleteSkill(id: string): Promise<void> {
-    const headers = await getAuthHeaders();
-    const res = await fetch("/api/admin/skills", { method: "DELETE", headers, body: JSON.stringify({ id }) });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.error || "Impossible de supprimer le skill.");
-  },
-
-  // ── PHASE D : Assistant IA ───────────────────────────────────────────────
-
-  /** Envoyer un message à l'assistant IA */
-  async chat(params: {
-    message: string;
-    history?: Array<{ role: "user" | "model"; text: string }>;
-    skillSlugs?: string[];
-    temperature?: number;
-  }): Promise<{
-    reply: string;
-    model: string;
-    tokensUsed?: number;
-    actionExecuted?: AdminActionExecuted;
-  }> {
-    const headers = await getAuthHeaders();
-    const res = await fetch("/api/admin/assistant", {
-      method: "POST",
+    const res = await fetch("/api/admin/telegram", {
+      method: "PUT",
       headers,
-      body: JSON.stringify({
-        message: params.message,
-        history: params.history ?? [],
-        skillSlugs: params.skillSlugs ?? [],
-        temperature: params.temperature,
-      }),
+      body: JSON.stringify({ webhookUrl }),
     });
     const json = await res.json();
-    if (!res.ok) throw new Error(json.error || "Échec de l'assistant IA.");
-    return json;
-  },
-
-  /** Exécuter directement une action de publication ou de mise en brouillon */
-  async executeDirectAction(params: {
-    type: "create_project_draft" | "create_experience" | "create_certification";
-    data: Record<string, unknown>;
-  }): Promise<{ reply: string; actionExecuted: AdminActionExecuted }> {
-    const headers = await getAuthHeaders();
-    const res = await fetch("/api/admin/assistant", {
-      method: "POST",
-      headers,
-      body: JSON.stringify({ directAction: params }),
-    });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.error || "Échec de l'action.");
+    if (!res.ok) throw new Error(json.error || "Impossible d'activer le webhook Telegram.");
     return json;
   },
 };

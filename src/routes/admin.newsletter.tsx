@@ -1,0 +1,414 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useState, type FormEvent } from "react";
+import type { Editor } from "@tiptap/react";
+import { Mail, Send, Sparkles, Trash2, Users } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { PageHeader, ListLoading } from "@/components/admin/ui";
+import { RichContentWorkspace } from "@/components/admin/RichContentWorkspace";
+import type { EditorMode } from "@/components/admin/BloggerToolbar";
+import { LandrySignature } from "@/components/LandrySignature";
+import { supabase } from "@/integrations/supabase/client";
+import { profile } from "@/content/portfolio";
+
+export const Route = createFileRoute("/admin/newsletter")({
+  component: AdminNewsletterPage,
+});
+
+interface Subscriber {
+  id: string;
+  email: string;
+  name?: string;
+  status: "active" | "unsubscribed";
+  created_at: string;
+}
+
+interface Campaign {
+  id: string;
+  subject: string;
+  html: string;
+  sent_count: number;
+  created_at: string;
+}
+
+async function getAuthHeaders(): Promise<HeadersInit> {
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) throw new Error("Session expirée.");
+  return {
+    Authorization: `Bearer ${token}`,
+    "Content-Type": "application/json",
+  };
+}
+
+function AdminNewsletterPage() {
+  const [loading, setLoading] = useState(true);
+  const [subscribers, setSubscribers] = useState<Subscriber[]>([]);
+  const [campaigns, setCampaigns] = useState<Campaign[]>([]);
+
+  // Éditeur de campagne
+  const [aiTopic, setAiTopic] = useState("");
+  const [generatingAi, setGeneratingAi] = useState(false);
+  const [subject, setSubject] = useState("");
+  const [htmlContent, setHtmlContent] = useState("<p>Bonjour,</p><p></p>");
+  const [mode, setMode] = useState<EditorMode>("wysiwyg");
+  const [editorInstance, setEditorInstance] = useState<Editor | null>(null);
+
+  // Envoi
+  const [testEmail, setTestEmail] = useState(profile.email);
+  const [sendingTest, setSendingTest] = useState(false);
+  const [sendingCampaign, setSendingCampaign] = useState(false);
+  const [confirmSendOpen, setConfirmSendOpen] = useState(false);
+
+  const loadData = async () => {
+    try {
+      setLoading(true);
+      const headers = await getAuthHeaders();
+      const res = await fetch("/api/admin/newsletter", { headers });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Erreur de chargement.");
+      setSubscribers(json.subscribers ?? []);
+      setCampaigns(json.campaigns ?? []);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erreur de chargement.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadData();
+  }, []);
+
+  const activeSubscribers = subscribers.filter((s) => s.status === "active");
+
+  const getCurrentHtml = () => {
+    if (mode === "wysiwyg" && editorInstance) {
+      return editorInstance.getHTML();
+    }
+    return htmlContent;
+  };
+
+  const handleGenerateAi = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!aiTopic.trim()) {
+      toast.error("Indiquez un sujet ou une idée pour générer la newsletter.");
+      return;
+    }
+    try {
+      setGeneratingAi(true);
+      const headers = await getAuthHeaders();
+      const res = await fetch("/api/admin/newsletter", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ action: "generate_ai", topic: aiTopic.trim() }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Échec de génération IA.");
+      setSubject(json.subject || "");
+      setHtmlContent(json.html || "");
+      if (editorInstance && mode === "wysiwyg") {
+        editorInstance.commands.setContent(json.html || "");
+      }
+      toast.success("Contenu généré par l'IA ! Relisez et ajustez si besoin.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erreur IA.");
+    } finally {
+      setGeneratingAi(false);
+    }
+  };
+
+  const handleSendTest = async () => {
+    const html = getCurrentHtml();
+    if (!subject.trim() || !html.trim()) {
+      toast.error("Renseignez un sujet et un contenu avant d'envoyer un test.");
+      return;
+    }
+    try {
+      setSendingTest(true);
+      const headers = await getAuthHeaders();
+      const res = await fetch("/api/admin/newsletter", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          action: "send_test",
+          subject: subject.trim(),
+          html,
+          testEmail: testEmail.trim(),
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Échec de l'envoi test.");
+      toast.success(json.message);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erreur d'envoi test.");
+    } finally {
+      setSendingTest(false);
+    }
+  };
+
+  const handleSendCampaign = async () => {
+    const html = getCurrentHtml();
+    if (!subject.trim() || !html.trim()) {
+      toast.error("Renseignez un sujet et un contenu.");
+      return;
+    }
+    try {
+      setSendingCampaign(true);
+      const headers = await getAuthHeaders();
+      const res = await fetch("/api/admin/newsletter", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          action: "send_campaign",
+          subject: subject.trim(),
+          html,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Échec de l'envoi.");
+      toast.success(json.message);
+      setConfirmSendOpen(false);
+      await loadData();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erreur d'envoi.");
+    } finally {
+      setSendingCampaign(false);
+    }
+  };
+
+  const handleDeleteSubscriber = async (id: string) => {
+    try {
+      const headers = await getAuthHeaders();
+      const res = await fetch("/api/admin/newsletter", {
+        method: "DELETE",
+        headers,
+        body: JSON.stringify({ id }),
+      });
+      if (!res.ok) throw new Error("Suppression impossible.");
+      setSubscribers((prev) => prev.filter((s) => s.id !== id));
+      toast.success("Abonné supprimé.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erreur.");
+    }
+  };
+
+  return (
+    <div className="mx-auto max-w-5xl space-y-6">
+      <PageHeader
+        title="Newsletter"
+        text="Rédigez vos newsletters manuellement ou avec l'IA. La signature Landry Net et le lien de désabonnement sont ajoutés automatiquement à chaque envoi."
+      />
+
+      <Tabs defaultValue="compose" className="space-y-6">
+        <TabsList>
+          <TabsTrigger value="compose" className="gap-1.5">
+            <Mail size={15} /> Rédiger &amp; Envoyer
+          </TabsTrigger>
+          <TabsTrigger value="subscribers" className="gap-1.5">
+            <Users size={15} /> Abonnés ({activeSubscribers.length}) &amp; Historique
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="compose" className="space-y-6">
+          {/* Génération IA optionnelle */}
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Sparkles size={16} className="text-primary" /> Rédaction assistée par IA (optionnel)
+              </CardTitle>
+              <CardDescription className="text-xs">
+                Décrivez le thème de votre newsletter, l&apos;IA prépare le sujet et le contenu dans l&apos;éditeur ci-dessous.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <form onSubmit={handleGenerateAi} className="flex flex-col gap-2 sm:flex-row">
+                <Input
+                  value={aiTopic}
+                  onChange={(e) => setAiTopic(e.target.value)}
+                  placeholder="Ex : 5 bonnes pratiques pour sécuriser un réseau d'entreprise en 2026"
+                  className="flex-1"
+                />
+                <Button type="submit" variant="outline" disabled={generatingAi} className="gap-1.5 shrink-0">
+                  <Sparkles size={14} />
+                  {generatingAi ? "Rédaction..." : "Générer avec l'IA"}
+                </Button>
+              </form>
+            </CardContent>
+          </Card>
+
+          {/* Sujet + Éditeur modulaire + Signature */}
+          <Card>
+            <CardContent className="space-y-4 pt-6">
+              <div className="space-y-1.5">
+                <Label htmlFor="nl-subject">Sujet de la newsletter</Label>
+                <Input
+                  id="nl-subject"
+                  value={subject}
+                  onChange={(e) => setSubject(e.target.value)}
+                  placeholder="Objet de votre email..."
+                />
+              </div>
+
+              <div className="overflow-hidden rounded-2xl border border-border min-h-[380px] flex flex-col">
+                <RichContentWorkspace
+                  htmlContent={htmlContent}
+                  onChangeHtml={setHtmlContent}
+                  mode={mode}
+                  onModeChange={setMode}
+                  editorInstance={editorInstance}
+                  onEditorReady={setEditorInstance}
+                  placeholder="Rédigez votre newsletter ici..."
+                />
+                <div className="border-t border-border/60 bg-muted/20 px-5 py-2">
+                  <p className="text-[11px] font-medium text-muted-foreground">
+                    Signature ajoutée automatiquement à la fin de chaque message :
+                  </p>
+                  <LandrySignature size="sm" className="py-1" />
+                </div>
+              </div>
+
+              {/* Actions d'envoi */}
+              <div className="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex flex-1 items-center gap-2 max-w-md">
+                  <Input
+                    type="email"
+                    value={testEmail}
+                    onChange={(e) => setTestEmail(e.target.value)}
+                    placeholder="Email de test..."
+                    className="h-9 text-xs"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={sendingTest}
+                    onClick={handleSendTest}
+                    className="shrink-0"
+                  >
+                    {sendingTest ? "Envoi..." : "Envoyer un test"}
+                  </Button>
+                </div>
+
+                <Button
+                  type="button"
+                  disabled={activeSubscribers.length === 0 || sendingCampaign}
+                  onClick={() => setConfirmSendOpen(true)}
+                  className="gap-2 bg-gradient-primary"
+                >
+                  <Send size={15} />
+                  Envoyer à {activeSubscribers.length} abonné{activeSubscribers.length > 1 ? "s" : ""}
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="subscribers" className="space-y-6">
+          {loading ? (
+            <ListLoading />
+          ) : (
+            <div className="grid gap-6 lg:grid-cols-2">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-base">Liste des abonnés ({subscribers.length})</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-2.5 max-h-96 overflow-y-auto">
+                  {subscribers.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">Aucun abonné pour le moment.</p>
+                  ) : (
+                    subscribers.map((sub) => (
+                      <div
+                        key={sub.id}
+                        className="flex items-center justify-between gap-3 rounded-xl border border-border p-3 text-xs"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-semibold text-foreground truncate">{sub.email}</p>
+                          <p className="text-muted-foreground">
+                            {sub.name ? `${sub.name} · ` : ""}
+                            {new Date(sub.created_at).toLocaleDateString("fr-FR")}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                              sub.status === "active"
+                                ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                                : "bg-muted text-muted-foreground"
+                            }`}
+                          >
+                            {sub.status === "active" ? "Actif" : "Désabonné"}
+                          </span>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="h-7 w-7 text-destructive"
+                            onClick={() => void handleDeleteSubscriber(sub.id)}
+                          >
+                            <Trash2 size={14} />
+                          </Button>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-base">Campagnes envoyées ({campaigns.length})</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-2.5 max-h-96 overflow-y-auto">
+                  {campaigns.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">Aucune campagne envoyée.</p>
+                  ) : (
+                    campaigns.map((c) => (
+                      <div key={c.id} className="rounded-xl border border-border p-3 text-xs space-y-1">
+                        <p className="font-semibold text-foreground">{c.subject}</p>
+                        <p className="text-muted-foreground">
+                          Envoyée à {c.sent_count} abonné(s) · {new Date(c.created_at).toLocaleDateString("fr-FR")}
+                        </p>
+                      </div>
+                    ))
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+          )}
+        </TabsContent>
+      </Tabs>
+
+      <AlertDialog open={confirmSendOpen} onOpenChange={setConfirmSendOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Confirmer l&apos;envoi de la newsletter ?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Votre message « {subject} » sera envoyé à <strong>{activeSubscribers.length}</strong> abonné(s) actif(s), avec votre signature Landry Net et le lien de désabonnement.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Annuler</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void handleSendCampaign()} disabled={sendingCampaign}>
+              {sendingCampaign ? "Envoi en cours..." : "Confirmer et envoyer"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+}

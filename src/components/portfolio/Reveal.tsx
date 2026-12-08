@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import type { ReactNode } from "react";
 
 /**
  * Reveal – animation d'entrée au défilement fluide et 100% non-bloquante.
@@ -7,53 +7,13 @@ import { useEffect, useRef, type ReactNode } from "react";
 export function Reveal({
   children,
   className = "",
-  delay = 0,
 }: {
   children: ReactNode;
   className?: string;
   delay?: number;
   from?: "bottom" | "left" | "right" | "scale";
 }) {
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-
-    // Si l'élément est déjà dans le champ de vision au chargement :
-    // On ne fait RIEN : il reste affiché immédiatement, sans aucun clignotement ni disparition !
-    const rect = el.getBoundingClientRect();
-    if (rect.top < window.innerHeight) {
-      return;
-    }
-
-    // Uniquement pour les éléments situés plus bas dans la page :
-    el.classList.add("reveal-pending");
-
-    const io = new IntersectionObserver(
-      ([entry]) => {
-        if (entry?.isIntersecting) {
-          if (delay > 0) {
-            setTimeout(() => {
-              el?.classList.add("is-visible");
-            }, delay);
-          } else {
-            el.classList.add("is-visible");
-          }
-          io.disconnect();
-        }
-      },
-      { threshold: 0.05, rootMargin: "60px" },
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, [delay]);
-
-  return (
-    <div ref={ref} className={`reveal ${className}`}>
-      {children}
-    </div>
-  );
+  return <div className={`reveal ${className}`}>{children}</div>;
 }
 
 export function SectionHeading({

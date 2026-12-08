@@ -21,7 +21,7 @@ export const whatsappNumber = "243906619747";
 
 // Message écrit d'avance pour la personne qui clique sur le bouton WhatsApp.
 export const whatsappMessage =
-  "Bonjour Landry, je vous contacte depuis votre portfolio.";
+  "Bonjour Landry Net, je vous contacte depuis votre site web.";
 
 // Lien WhatsApp complet, construit automatiquement à partir du numéro ci-dessus.
 export const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(whatsappMessage)}`;
@@ -47,14 +47,12 @@ export const profile = {
   cvUrl: cv.url,
 };
 
-// Les liens avec "href" mènent à une section de la page d'accueil ;
-// ceux avec "to" mènent à une page dédiée.
+// Liens de navigation principale (pages dédiées)
 export const nav = [
-  { to: "/a-propos", label: "À propos" },
-  { href: "#competences", label: "Compétences" },
-  { href: "#projets", label: "Projets" },
+  { to: "/services", label: "Services" },
+  { to: "/projets", label: "Réalisations" },
   { to: "/blog", label: "Blog" },
-  { href: "#parcours", label: "Parcours" },
+  { to: "/a-propos", label: "À propos" },
   { to: "/contact", label: "Contact" },
 ];
 
@@ -223,7 +221,7 @@ export const projectPage = {
   contact: "Discuter sur WhatsApp",
   email: "M'écrire par email",
   next: "Découvrir un autre projet",
-  unavailableText: "Ce projet n'est pas disponible. Retrouvez les autres réalisations du portfolio.",
+  unavailableText: "Cette réalisation n'est pas disponible. Retrouvez nos autres projets.",
 };
 
 export const languages = [
@@ -241,14 +239,14 @@ export const testimonials = [
 
 // --- Section Hero (page d'accueil) ---
 export const heroSection = {
-  badge: "Administrateur Systèmes · Développeur Web",
+  badge: "Systèmes, Réseaux & Solutions Web",
   titleLead: "Des systèmes fiables,",
-  titleAccent: "du code conçu pour durer.",
+  titleAccent: "des solutions web durables.",
   description:
-    "J’accompagne les organisations dans la sécurisation de leurs systèmes, la fiabilité de leurs réseaux et la création d’applications web adaptées à leurs besoins.",
-  ctaPrimary: "Voir mes projets",
-  ctaSecondary: "Télécharger mon CV",
-  ctaContact: "Me contacter",
+    "Nous accompagnons les organisations dans la sécurisation de leurs systèmes, la fiabilité de leurs réseaux et la création d'applications web adaptées à leurs objectifs.",
+  ctaPrimary: "Découvrir nos services",
+  ctaSecondary: "Voir les réalisations",
+  ctaContact: "Demander un devis",
 };
 
 // --- Section Marques (BrandsMarquee) ---

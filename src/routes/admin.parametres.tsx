@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState, useEffect } from "react";
 import {
   KeyRound,
@@ -65,36 +65,11 @@ function AdminParametresPage() {
   // Test secret
   const [testingName, setTestingName] = useState<string | null>(null);
 
-  // ── PHASE B : Configuration IA & Quotas ──────────────────────────────────
-  const [aiConfig, setAiConfig] = useState({
-    model: "gemini-1.5-flash",
-    daily_request_limit: 100,
-    max_prompt_chars: 8000,
-    allow_contact_messages: false,
-  });
-  const [aiUsage, setAiUsage] = useState({
-    day: new Date().toISOString().slice(0, 10),
-    request_count: 0,
-    daily_limit: 100,
-    remaining: 100,
-  });
-  const [aiModels, setAiModels] = useState<AiModel[]>([]);
-  const [isTestingAi, setIsTestingAi] = useState(false);
-  const [isSavingAiConfig, setIsSavingAiConfig] = useState(false);
-
   const loadData = async () => {
     try {
       setLoading(true);
-      const [secretsData, aiData] = await Promise.all([
-        adminApi.listSecrets(),
-        adminApi.getAiData().catch(() => null),
-      ]);
+      const secretsData = await adminApi.listSecrets();
       setSecrets(secretsData);
-      if (aiData) {
-        setAiConfig(aiData.config);
-        setAiUsage(aiData.usage);
-        setAiModels(aiData.models);
-      }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Erreur de chargement des paramètres");
     } finally {
@@ -191,51 +166,36 @@ function AdminParametresPage() {
     }
   };
 
-  // ── Handlers Phase B : IA Gemini ─────────────────────────────────────────
-  const handleTestAiConnection = async () => {
-    try {
-      setIsTestingAi(true);
-      const res = await adminApi.testAiConnection();
-      if (res.ok) {
-        toast.success(res.message);
-      } else {
-        toast.error(res.message);
-      }
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Impossible de tester l'IA");
-    } finally {
-      setIsTestingAi(false);
-    }
-  };
-
-  const handleSaveAiConfig = async (e: React.FormEvent) => {
-    e.preventDefault();
-    try {
-      setIsSavingAiConfig(true);
-      const sanitizedConfig = {
-        ...aiConfig,
-        daily_request_limit: Math.max(1, Math.min(10000, Number(aiConfig.daily_request_limit) || 100)),
-        max_prompt_chars: Math.max(500, Math.min(50000, Number(aiConfig.max_prompt_chars) || 8000)),
-      };
-      await adminApi.updateAiConfig(sanitizedConfig);
-      toast.success("Configuration et plafonds de l'IA enregistrés.");
-      await loadData();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Erreur d'enregistrement IA");
-    } finally {
-      setIsSavingAiConfig(false);
-    }
-  };
-
-  const usagePercent = Math.min(
-    100,
-    Math.round((aiUsage.request_count / Math.max(1, aiUsage.daily_limit)) * 100),
-  );
-
-  const geminiSecretConfigured = secrets.find((s) => s.name === "ai_api_key")?.is_configured;
   const telegramConfigured = secrets.find((s) => s.name === "telegram_bot_token")?.is_configured && secrets.find((s) => s.name === "telegram_chat_id")?.is_configured;
 
   const [isTestingTelegram, setIsTestingTelegram] = useState(false);
+  const [isActivatingWebhook, setIsActivatingWebhook] = useState(false);
+  const [webhookUrlInput, setWebhookUrlInput] = useState("");
+  const [webhookStatus, setWebhookStatus] = useState<{ url?: string; pending_update_count?: number; last_error_message?: string } | null>(null);
+
+  const handleCheckWebhook = async () => {
+    try {
+      const info = await adminApi.getTelegramWebhook();
+      setWebhookStatus(info);
+      if (info.url && !webhookUrlInput) setWebhookUrlInput(info.url);
+    } catch {
+      // Silencieux si bot non configuré
+    }
+  };
+
+  const handleActivateWebhook = async () => {
+    try {
+      setIsActivatingWebhook(true);
+      const res = await adminApi.setTelegramWebhook(webhookUrlInput.trim() || undefined);
+      toast.success(res.message);
+      await handleCheckWebhook();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erreur activation webhook");
+    } finally {
+      setIsActivatingWebhook(false);
+    }
+  };
+
   const handleTestTelegram = async () => {
     try {
       setIsTestingTelegram(true);
@@ -405,199 +365,20 @@ function AdminParametresPage() {
         </div>
       </div>
 
-      {/* ── SECTION 2 : SERVICE IA GOOGLE GEMINI (PHASE B) ───────────────── */}
-      <div className="space-y-4 pt-4 border-t border-border">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <Sparkles className="h-5 w-5 text-indigo-500" />
-            <div>
-              <h2 className="text-lg font-semibold text-foreground">Service IA Google Gemini</h2>
-              <p className="text-xs text-muted-foreground">
-                Passerelle unique serveur, choix du modèle, quotas et protection de la vie privée.
-              </p>
-            </div>
-          </div>
-
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={!geminiSecretConfigured || isTestingAi}
-            onClick={handleTestAiConnection}
-            className="flex items-center gap-1.5 text-xs self-start sm:self-auto"
-          >
-            <Zap className={`h-3.5 w-3.5 text-amber-500 ${isTestingAi ? "animate-pulse" : ""}`} />
-            {isTestingAi ? "Test en cours..." : "Tester la connexion Gemini"}
-          </Button>
-        </div>
-
-        {!geminiSecretConfigured && (
-          <div className="rounded-xl border border-amber-500/20 bg-amber-500/10 p-4 text-xs text-amber-700 dark:text-amber-400">
-            <div className="flex items-center gap-2 font-semibold">
-              <AlertTriangle className="h-4 w-4" />
-              Clé API Gemini manquante
-            </div>
-            <p className="mt-1 text-muted-foreground">
-              Veuillez ajouter votre clé dans l'emplacement « Clé API IA (Gemini) » ci-dessus pour activer le module IA.
+      {/* ── SECTION 2 : RACCOURCI BOT TELEGRAM ────────────────────────────── */}
+      <div className="rounded-2xl border border-border bg-card p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <Send className="h-5 w-5 text-primary shrink-0" />
+          <div>
+            <h2 className="text-sm font-semibold text-foreground">Assistant BotFather (Telegram)</h2>
+            <p className="text-xs text-muted-foreground">
+              Gérez la connexion BotFather, le test d'envoi et le webhook sur la page dédiée.
             </p>
           </div>
-        )}
-
-        {/* Compteur d'utilisation du jour */}
-        <Card className="border-border bg-card">
-          <CardHeader className="pb-3">
-            <div className="flex items-center justify-between">
-              <CardTitle className="text-sm font-semibold flex items-center gap-2">
-                <Gauge className="h-4 w-4 text-primary" />
-                Compteur d'utilisation du jour
-              </CardTitle>
-              <span className="text-xs font-mono font-medium text-foreground">
-                {aiUsage.request_count} / {aiUsage.daily_limit} requêtes ({usagePercent}%)
-              </span>
-            </div>
-            <CardDescription className="text-xs">
-              Réinitialisé automatiquement chaque jour à minuit UTC.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3 pt-0">
-            <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
-              <div
-                className={`h-full transition-all duration-500 ${
-                  usagePercent > 90
-                    ? "bg-destructive"
-                    : usagePercent > 70
-                    ? "bg-amber-500"
-                    : "bg-primary"
-                }`}
-                style={{ width: `${usagePercent}%` }}
-              />
-            </div>
-            <div className="flex justify-between text-[11px] text-muted-foreground">
-              <span>Restant aujourd'hui : <strong>{aiUsage.remaining}</strong> requête(s)</span>
-              <span>Date : {aiUsage.day}</span>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Formulaire de configuration des plafonds et du modèle */}
-        <Card className="border-border bg-card">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-sm font-semibold flex items-center gap-2">
-              <Sliders className="h-4 w-4 text-primary" />
-              Paramètres du modèle et plafonds de consommation
-            </CardTitle>
-            <CardDescription className="text-xs">
-              Ajustez le modèle sélectionné et les plafonds pour maîtriser les coûts et le quota.
-            </CardDescription>
-          </CardHeader>
-
-          <CardContent className="pt-0">
-            <form onSubmit={handleSaveAiConfig} className="space-y-5">
-              {/* Choix du modèle */}
-              <div className="space-y-2">
-                <Label htmlFor="ai-model" className="text-xs font-semibold">
-                  Modèle Gemini sélectionné
-                </Label>
-                <select
-                  id="ai-model"
-                  value={aiConfig.model}
-                  onChange={(e) => setAiConfig({ ...aiConfig, model: e.target.value })}
-                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-xs font-mono text-foreground shadow-sm focus:outline-none focus:ring-1 focus:ring-primary"
-                >
-                  {aiModels.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.displayName} {m.recommended ? "★ Recommandé (Flash - Rapide & Économique)" : ""}
-                    </option>
-                  ))}
-                  {/* Fallback si modèle non présent dans la liste */}
-                  {!aiModels.some((m) => m.id === aiConfig.model) && (
-                    <option value={aiConfig.model}>{aiConfig.model}</option>
-                  )}
-                </select>
-                <p className="text-[11px] text-muted-foreground">
-                  Les modèles <strong>Flash</strong> sont optimisés pour une réponse instantanée et une consommation minimale de quota.
-                </p>
-              </div>
-
-              {/* Plafonds : requêtes/jour et taille max */}
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <Label htmlFor="daily-limit" className="text-xs font-semibold">
-                    Plafond de requêtes par jour
-                  </Label>
-                  <Input
-                    id="daily-limit"
-                    type="number"
-                    min="1"
-                    max="10000"
-                    value={aiConfig.daily_request_limit || ""}
-                    onChange={(e) => {
-                      const val = e.target.value === "" ? 0 : parseInt(e.target.value, 10);
-                      setAiConfig({ ...aiConfig, daily_request_limit: isNaN(val) ? 0 : val });
-                    }}
-                    className="h-8 text-xs font-mono"
-                  />
-                  <p className="text-[11px] text-muted-foreground">
-                    Bloque toute requête supplémentaire pour éviter les dépassements inattendus.
-                  </p>
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="max-prompt" className="text-xs font-semibold">
-                    Taille maximale d'une demande (caractères)
-                  </Label>
-                  <Input
-                    id="max-prompt"
-                    type="number"
-                    min="500"
-                    max="50000"
-                    value={aiConfig.max_prompt_chars || ""}
-                    onChange={(e) => {
-                      const val = e.target.value === "" ? 0 : parseInt(e.target.value, 10);
-                      setAiConfig({ ...aiConfig, max_prompt_chars: isNaN(val) ? 0 : val });
-                    }}
-                    className="h-8 text-xs font-mono"
-                  />
-                  <p className="text-[11px] text-muted-foreground">
-                    Empêche l'envoi de documents volumineux risquant d'épuiser le quota.
-                  </p>
-                </div>
-              </div>
-
-              {/* Interrupteur Offre Gratuite : Messages de contact */}
-              <div className="rounded-xl border border-border bg-muted/40 p-4 space-y-3">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="space-y-0.5">
-                    <Label htmlFor="allow-contact" className="text-xs font-semibold flex items-center gap-1.5">
-                      <Lock className="h-3.5 w-3.5 text-muted-foreground" />
-                      Traitement IA des messages de contact (Offre payante uniquement)
-                    </Label>
-                    <p className="text-[11px] text-muted-foreground">
-                      Par défaut, aucun message reçu via le formulaire de contact n'est transmis à l'IA pour préserver la confidentialité des expéditeurs avec l'offre gratuite de Gemini.
-                    </p>
-                  </div>
-                  <Switch
-                    id="allow-contact"
-                    checked={aiConfig.allow_contact_messages}
-                    onCheckedChange={(checked) =>
-                      setAiConfig({ ...aiConfig, allow_contact_messages: checked })
-                    }
-                  />
-                </div>
-                {aiConfig.allow_contact_messages && (
-                  <div className="rounded-lg bg-amber-500/10 p-2.5 text-[11px] text-amber-700 dark:text-amber-400">
-                    Attention : n'activez cet interrupteur que si vous avez lié une carte de crédit à votre projet Google Cloud (l'offre payante exclut vos données de l'entraînement des modèles de Google).
-                  </div>
-                )}
-              </div>
-
-              <div className="flex justify-end pt-2">
-                <Button type="submit" size="sm" disabled={isSavingAiConfig} className="text-xs">
-                  {isSavingAiConfig ? "Enregistrement..." : "Enregistrer les paramètres IA"}
-                </Button>
-              </div>
-            </form>
-          </CardContent>
-        </Card>
+        </div>
+        <Button asChild size="sm" variant="outline" className="shrink-0">
+          <Link to="/admin/telegram">Ouvrir Telegram & Bot</Link>
+        </Button>
       </div>
 
       {/* ── MODALES (PHASE A) ────────────────────────────────────────────── */}

@@ -1,40 +1,24 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import {
-  Award,
-  Briefcase,
   ExternalLink,
-  FileText,
   FolderKanban,
-  HardDrive,
   Layers,
   MessageSquare,
   Plus,
-  ShieldCheck,
   Sparkles,
   Star,
-  UserCheck,
+  Wrench,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { LoadError, PageHeader } from "@/components/admin/ui";
-import { adminCertificationsQuery, adminExperiencesQuery, adminMessagesQuery, adminProjectsQuery } from "@/lib/admin-data";
-import { supabase } from "@/integrations/supabase/client";
+import { LoadError } from "@/components/admin/ui";
+import { adminMessagesQuery, adminProjectsQuery } from "@/lib/admin-data";
+import { DEFAULT_HOME_SECTIONS, DEFAULT_SERVICES, type HomeSectionConfig, type ServiceItem } from "@/config/modules";
+import { SITE_SETTINGS_KEYS } from "@/lib/site-modules.queries";
+import { readAdminSetting } from "@/lib/admin-settings";
 
 export const Route = createFileRoute("/admin/")({ component: Dashboard });
-
-function useCvSetting() {
-  return useQuery({
-    queryKey: ["admin", "settings", "cv_url"],
-    queryFn: async () => {
-      const { data } = await supabase.from("app_settings").select("value").eq("key", "cv_url").maybeSingle();
-      if (!data?.value) return null;
-      if (typeof data.value === "string") return data.value;
-      if (typeof data.value === "object" && "url" in data.value) return (data.value as { url: string }).url;
-      return String(data.value);
-    },
-  });
-}
 
 function StatCard({
   to,
@@ -45,7 +29,7 @@ function StatCard({
   color = "primary",
 }: {
   to: string;
-  icon: typeof Award;
+  icon: typeof FolderKanban;
   label: string;
   value: number | string | undefined;
   sub?: string | undefined;
@@ -93,18 +77,21 @@ function StatCard({
 
 function Dashboard() {
   const projects = useQuery(adminProjectsQuery);
-  const exps = useQuery(adminExperiencesQuery);
-  const certs = useQuery(adminCertificationsQuery);
   const messages = useQuery(adminMessagesQuery);
-  const cv = useCvSetting();
+  const servicesQ = useQuery({
+    queryKey: ["admin", SITE_SETTINGS_KEYS.services],
+    queryFn: () => readAdminSetting<ServiceItem[]>(SITE_SETTINGS_KEYS.services, DEFAULT_SERVICES),
+  });
+  const sectionsQ = useQuery({
+    queryKey: ["admin", SITE_SETTINGS_KEYS.homeSections],
+    queryFn: () => readAdminSetting<HomeSectionConfig[]>(SITE_SETTINGS_KEYS.homeSections, DEFAULT_HOME_SECTIONS),
+  });
 
-  if (projects.isError || exps.isError || certs.isError) {
+  if (projects.isError) {
     return (
       <LoadError
         onRetry={() => {
           void projects.refetch();
-          void exps.refetch();
-          void certs.refetch();
           void messages.refetch();
         }}
       />
@@ -114,10 +101,9 @@ function Dashboard() {
   const projectList = projects.data ?? [];
   const publishedCount = projectList.filter((p) => p.status === "published").length;
   const draftCount = projectList.length - publishedCount;
-  const featuredCount = projectList.filter((p) => p.featured).length;
-
-  const cvUploaded = !!cv.data;
   const unreadMessagesCount = (messages.data ?? []).filter((m) => m.status === "unread").length;
+  const activeServicesCount = (servicesQ.data ?? DEFAULT_SERVICES).filter((s) => s.published !== false).length;
+  const activeSectionsCount = (sectionsQ.data ?? DEFAULT_HOME_SECTIONS).filter((s) => s.enabled !== false).length;
 
   return (
     <div className="space-y-6">
@@ -133,7 +119,7 @@ function Dashboard() {
             </span>
           </div>
           <p className="mt-1 text-xs sm:text-sm text-muted-foreground">
-            Gérez votre portfolio Landry Net : messages reçus, projets, parcours, certifications et médias.
+            Pilotez votre site web Landry Net : demandes de devis, services, réalisations, blog et modules de l'accueil.
           </p>
         </div>
 
@@ -141,7 +127,7 @@ function Dashboard() {
         <div className="flex flex-wrap items-center gap-2">
           <Button asChild size="sm" className="min-h-10 rounded-full bg-gradient-primary gap-1.5 shadow-sm">
             <Link to="/admin/projets/nouveau">
-              <Plus size={16} /> Nouveau projet
+              <Plus size={16} /> Nouvelle réalisation
             </Link>
           </Button>
           <Button asChild variant="outline" size="sm" className="min-h-10 rounded-full gap-1.5">
@@ -153,11 +139,11 @@ function Dashboard() {
       </div>
 
       {/* Grille de statistiques */}
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-3 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <StatCard
           to="/admin/messages"
           icon={MessageSquare}
-          label="Messages"
+          label="Messages & Devis"
           value={messages.data?.length}
           sub={messages.data ? `${unreadMessagesCount} non lu${unreadMessagesCount > 1 ? "s" : ""}` : undefined}
           color={unreadMessagesCount > 0 ? "emerald" : "primary"}
@@ -165,34 +151,26 @@ function Dashboard() {
         <StatCard
           to="/admin/projets"
           icon={FolderKanban}
-          label="Projets"
+          label="Réalisations"
           value={projects.data?.length}
-          sub={projects.data ? `${publishedCount} publiés · ${draftCount} brouillons` : undefined}
+          sub={projects.data ? `${publishedCount} publiées · ${draftCount} brouillons` : undefined}
           color="primary"
         />
         <StatCard
-          to="/admin/parcours"
-          icon={Briefcase}
-          label="Expériences"
-          value={exps.data?.length}
-          sub={exps.data ? `${exps.data.filter((e) => e.published).length} en ligne` : undefined}
+          to="/admin/services"
+          icon={Wrench}
+          label="Services"
+          value={servicesQ.isPending ? "…" : activeServicesCount}
+          sub="Offres publiées"
           color="sky"
         />
         <StatCard
-          to="/admin/certifications"
-          icon={Award}
-          label="Certifications"
-          value={certs.data?.length}
-          sub={certs.data ? `${certs.data.filter((c) => c.published).length} publiées` : undefined}
+          to="/admin/accueil"
+          icon={Layers}
+          label="Blocs Accueil"
+          value={sectionsQ.isPending ? "…" : `${activeSectionsCount} / ${(sectionsQ.data ?? DEFAULT_HOME_SECTIONS).length}`}
+          sub="Sections actives"
           color="amber"
-        />
-        <StatCard
-          to="/admin/medias"
-          icon={FileText}
-          label="Mon CV"
-          value={cv.isPending ? "…" : cvUploaded ? "En ligne" : "À ajouter"}
-          sub={cvUploaded ? "Synchronisé Cloudinary" : "Aucun fichier PDF"}
-          color={cvUploaded ? "emerald" : "amber"}
         />
       </div>
 
@@ -273,66 +251,38 @@ function Dashboard() {
           </div>
         </div>
 
-        {/* Colonne droite (1/3) : État de la plateforme & Stockage */}
+        {/* Colonne droite (1/3) : Modules & Paramètres */}
         <div className="space-y-4 min-w-0">
-          {/* Carte Cloudinary & Stockage */}
           <div className="rounded-2xl sm:rounded-3xl border border-border/80 bg-card p-3.5 sm:p-5 shadow-xs min-w-0 overflow-hidden">
             <div className="flex items-center gap-2.5 pb-3 border-b border-border/60">
               <div className="grid h-8 w-8 place-items-center rounded-lg bg-primary/10 text-primary shrink-0">
-                <HardDrive size={16} />
+                <Layers size={16} />
               </div>
-              <h3 className="font-bold text-sm sm:text-base text-foreground truncate">Stockage Cloudinary</h3>
+              <h3 className="font-bold text-sm sm:text-base text-foreground truncate">Site Web Modulaire</h3>
             </div>
 
             <div className="mt-3 space-y-2 text-xs">
               <div className="flex items-center justify-between text-muted-foreground gap-2">
-                <span className="shrink-0">Compte Cloud :</span>
-                <code className="font-mono text-foreground font-semibold truncate">xrml8uik</code>
+                <span className="shrink-0">Blocs actifs :</span>
+                <span className="font-semibold text-foreground">{activeSectionsCount} sections</span>
               </div>
               <div className="flex items-center justify-between text-muted-foreground gap-2">
-                <span className="shrink-0">Dossier médias :</span>
-                <code className="font-mono text-primary font-semibold truncate">Landry_Media</code>
+                <span className="shrink-0">Services publiés :</span>
+                <span className="font-semibold text-primary">{activeServicesCount} offre(s)</span>
               </div>
               <div className="flex items-center justify-between text-muted-foreground gap-2">
-                <span className="shrink-0">Curriculum Vitae :</span>
-                <span className={`shrink-0 font-semibold ${cvUploaded ? "text-emerald-600" : "text-amber-500"}`}>
-                  {cvUploaded ? "Actif sur le site" : "Non configuré"}
+                <span className="shrink-0">En vedette (accueil) :</span>
+                <span className="font-semibold text-amber-500 shrink-0">
+                  {projectList.filter((p) => p.featured).length} réalisation(s)
                 </span>
               </div>
             </div>
 
             <Button asChild variant="outline" size="sm" className="mt-4 w-full h-9 rounded-xl text-xs gap-1.5">
-              <Link to="/admin/medias">
-                <FileText size={13} /> Gérer mon CV & Médias
+              <Link to="/admin/accueil">
+                <Layers size={13} /> Organiser la page d'accueil
               </Link>
             </Button>
-          </div>
-
-          {/* Carte Base de données Supabase */}
-          <div className="rounded-2xl sm:rounded-3xl border border-border/80 bg-card p-3.5 sm:p-5 shadow-xs min-w-0 overflow-hidden">
-            <div className="flex items-center gap-2.5 pb-3 border-b border-border/60">
-              <div className="grid h-8 w-8 place-items-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 shrink-0">
-                <ShieldCheck size={16} />
-              </div>
-              <h3 className="font-bold text-sm sm:text-base text-foreground truncate">Sécurité & Base</h3>
-            </div>
-
-            <div className="mt-3 space-y-2 text-xs text-muted-foreground">
-              <div className="flex items-center justify-between gap-2">
-                <span className="shrink-0">Base PostgreSQL :</span>
-                <span className="inline-flex items-center gap-1 font-semibold text-emerald-600 dark:text-emerald-400 shrink-0">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> Connectée
-                </span>
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="shrink-0">Sécurité RLS :</span>
-                <span className="font-semibold text-foreground shrink-0">Active & Vérifiée</span>
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="shrink-0">En vedette (accueil) :</span>
-                <span className="font-semibold text-amber-500 shrink-0">{featuredCount} projet(s)</span>
-              </div>
-            </div>
           </div>
         </div>
       </div>

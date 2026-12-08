@@ -11,6 +11,7 @@ export const RESERVED_SECRET_SLOTS = [
   { name: "ai_api_key", label: "Clé API IA (Gemini)", placeholder: "AIzaSy..." },
   { name: "telegram_bot_token", label: "Jeton du bot Telegram", placeholder: "123456789:ABCdefGHIjkl..." },
   { name: "telegram_chat_id", label: "Identifiant de conversation Telegram", placeholder: "-1001234567890" },
+  { name: "telegram_webhook_secret", label: "Secret Webhook Telegram (BotFather)", placeholder: "chaine-secrete-webhook" },
 ] as const;
 
 export interface SecretMetadata {
