@@ -18,7 +18,7 @@ function getBaseUrl(request: Request): string {
     const proto = request.headers.get("x-forwarded-proto") || (host.includes("localhost") ? "http" : "https");
     return `${proto}://${host}`.replace(/\/+$/, "");
   }
-  return "https://landryit.com";
+  return "https://landrynet.vercel.app";
 }
 
 function escapeXml(value: string): string {

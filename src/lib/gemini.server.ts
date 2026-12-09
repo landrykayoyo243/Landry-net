@@ -46,6 +46,7 @@ export async function generateGeminiContent(params: {
   systemInstruction: string;
   temperature?: number;
   maxOutputTokens?: number;
+  responseMimeType?: "application/json" | "text/plain";
 }): Promise<string> {
   const apiKey = await getSecret("ai_api_key");
   if (!apiKey || !apiKey.trim()) {
@@ -62,16 +63,21 @@ export async function generateGeminiContent(params: {
   for (const model of candidates) {
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey.trim())}`;
 
+    const generationConfig: Record<string, unknown> = {
+      temperature: params.temperature ?? 0.6,
+      maxOutputTokens: params.maxOutputTokens ?? 2200,
+    };
+    if (params.responseMimeType) {
+      generationConfig["responseMimeType"] = params.responseMimeType;
+    }
+
     const res = await fetch(endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: params.systemInstruction }] },
         contents: params.contents,
-        generationConfig: {
-          temperature: params.temperature ?? 0.6,
-          maxOutputTokens: params.maxOutputTokens ?? 2200,
-        },
+        generationConfig,
       }),
     });
 
@@ -97,4 +103,65 @@ export async function generateGeminiContent(params: {
   }
 
   throw new Error(lastError);
+}
+
+/**
+ * Parse une réponse JSON renvoyée par Gemini de façon tolérante
+ * (supprime les blocs ```json, isole l'objet {...} et échappe les retours à la ligne bruts).
+ */
+export function parseGeminiJson<T>(raw: string): T {
+  let cleaned = raw
+    .replace(/^```json\s*/i, "")
+    .replace(/^```\s*/i, "")
+    .replace(/```$/i, "")
+    .trim();
+
+  const firstBrace = cleaned.indexOf("{");
+  const lastBrace = cleaned.lastIndexOf("}");
+  if (firstBrace >= 0 && lastBrace > firstBrace) {
+    cleaned = cleaned.slice(firstBrace, lastBrace + 1);
+  }
+
+  try {
+    return JSON.parse(cleaned) as T;
+  } catch {
+    // Échapper les retours à la ligne / tabulations bruts à l'intérieur des chaînes JSON
+    let inString = false;
+    let escaped = false;
+    let repaired = "";
+    for (let i = 0; i < cleaned.length; i += 1) {
+      const ch = cleaned[i]!;
+      if (escaped) {
+        repaired += ch;
+        escaped = false;
+        continue;
+      }
+      if (ch === "\\") {
+        repaired += ch;
+        escaped = true;
+        continue;
+      }
+      if (ch === '"') {
+        inString = !inString;
+        repaired += ch;
+        continue;
+      }
+      if (inString) {
+        if (ch === "\n") {
+          repaired += "\\n";
+          continue;
+        }
+        if (ch === "\r") {
+          repaired += "\\r";
+          continue;
+        }
+        if (ch === "\t") {
+          repaired += "\\t";
+          continue;
+        }
+      }
+      repaired += ch;
+    }
+    return JSON.parse(repaired) as T;
+  }
 }

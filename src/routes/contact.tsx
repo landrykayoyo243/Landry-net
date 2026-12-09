@@ -4,21 +4,40 @@ import { Header } from "@/components/portfolio/Header";
 import { Footer } from "@/components/portfolio/Footer";
 import { ContactForm } from "@/components/portfolio/ContactForm";
 import { Reveal } from "@/components/portfolio/Reveal";
-import { profile, shareImage } from "@/content/portfolio";
+import { profile } from "@/content/portfolio";
 import { absoluteUrl } from "@/lib/siteConfig";
+import { buildBreadcrumbSchema, buildProfessionalServiceSchema, buildSeoMeta } from "@/lib/seo";
+
+const TITLE = "Contact & Devis | Landry Net";
+const DESC =
+  "Contactez Landry Net pour un audit réseau, la sécurisation de vos systèmes ou un projet de développement web à Lubumbashi et à distance.";
 
 export const Route = createFileRoute("/contact")({
   validateSearch: (search: Record<string, unknown>): { service?: string } =>
     typeof search["service"] === "string" ? { service: search["service"] } : {},
   head: () => ({
-    meta: [
-      { title: "Contact & Devis | Landry Net" },
-      { name: "description", content: "Contactez Landry Net pour un audit réseau, la sécurisation de vos systèmes ou un projet de développement web." },
-      { property: "og:title", content: "Contact & Devis | Landry Net" },
-      { property: "og:image", content: shareImage.url },
-      { name: "twitter:image", content: shareImage.url },
-    ],
+    meta: buildSeoMeta({
+      title: TITLE,
+      description: DESC,
+      path: "/contact",
+      keywords: "contact Landry Net, devis informatique Lubumbashi, audit réseau RDC, développeur web",
+    }),
     links: [{ rel: "canonical", href: absoluteUrl("/contact") }],
+    scripts: [
+      {
+        type: "application/ld+json",
+        children: JSON.stringify(
+          buildBreadcrumbSchema([
+            { name: "Accueil", path: "/" },
+            { name: "Contact", path: "/contact" },
+          ]),
+        ),
+      },
+      {
+        type: "application/ld+json",
+        children: JSON.stringify(buildProfessionalServiceSchema()),
+      },
+    ],
   }),
   component: ContactPage,
 });

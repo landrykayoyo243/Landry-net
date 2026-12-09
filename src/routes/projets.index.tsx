@@ -7,9 +7,8 @@ import { ProjectCard } from "@/components/portfolio/ProjectCard";
 import { useQuery } from "@tanstack/react-query";
 import { ContentError, ContentLoading } from "@/components/portfolio/ContentState";
 import { projectsQuery } from "@/lib/content.queries";
-import { shareImage } from "@/content/portfolio";
 import { absoluteUrl } from "@/lib/siteConfig";
-import { buildBreadcrumbSchema } from "@/lib/seo";
+import { buildBreadcrumbSchema, buildSeoMeta } from "@/lib/seo";
 
 const TITLE = "Réalisations — Landry Net | Systèmes, Réseaux & Web";
 const DESC =
@@ -19,24 +18,12 @@ const KEYWORDS =
 
 export const Route = createFileRoute("/projets/")({
   head: () => ({
-    meta: [
-      { title: TITLE },
-      { name: "description", content: DESC },
-      { name: "keywords", content: KEYWORDS },
-      { property: "og:title", content: TITLE },
-      { property: "og:description", content: DESC },
-      { property: "og:type", content: "website" },
-      { property: "og:url", content: absoluteUrl("/projets") },
-      { name: "twitter:card", content: "summary_large_image" },
-      { property: "og:image", content: shareImage.url },
-      { property: "og:image:secure_url", content: shareImage.url },
-      { property: "og:image:type", content: "image/jpeg" },
-      { property: "og:image:width", content: String(shareImage.width) },
-      { property: "og:image:height", content: String(shareImage.height) },
-      { property: "og:image:alt", content: shareImage.alt },
-      { name: "twitter:image", content: shareImage.url },
-      { name: "twitter:image:alt", content: shareImage.alt },
-    ],
+    meta: buildSeoMeta({
+      title: TITLE,
+      description: DESC,
+      path: "/projets",
+      keywords: KEYWORDS,
+    }),
     links: [{ rel: "canonical", href: absoluteUrl("/projets") }],
     scripts: [
       {

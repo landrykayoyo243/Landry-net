@@ -8,10 +8,12 @@ import { BlogCard } from "@/components/portfolio/BlogCard";
 import { NewsletterSection } from "@/components/sections/NewsletterSection";
 import { blogPostsQuery } from "@/lib/blog-data";
 import { absoluteUrl } from "@/lib/siteConfig";
-import { shareImage } from "@/content/portfolio";
-import { buildBlogIndexSchema, buildBreadcrumbSchema } from "@/lib/seo";
+import { buildBlogIndexSchema, buildBreadcrumbSchema, buildSeoMeta } from "@/lib/seo";
 
 const SITE_BLOG_URL = absoluteUrl("/blog");
+const BLOG_TITLE = "Blog technique & retours d'expérience — Landry Net";
+const BLOG_DESC =
+  "Articles techniques, tutoriels et retours d'expérience sur l'administration systèmes, réseaux Cisco, cybersécurité et développement web.";
 
 export const Route = createFileRoute("/blog/")({
   loader: ({ context }) => {
@@ -19,25 +21,12 @@ export const Route = createFileRoute("/blog/")({
     return typeof window === "undefined" ? task : undefined;
   },
   head: () => ({
-    meta: [
-      { title: "Blog technique & retours d'expérience — Landry Net" },
-      {
-        name: "description",
-        content:
-          "Articles techniques, tutoriels et retours d'expérience sur l'administration systèmes, réseaux Cisco, cybersécurité et développement web.",
-      },
-      { property: "og:title", content: "Blog technique & retours d'expérience — Landry Net" },
-      {
-        property: "og:description",
-        content:
-          "Articles techniques, tutoriels et retours d'expérience sur l'administration systèmes, réseaux Cisco, cybersécurité et développement web.",
-      },
-      { property: "og:type", content: "website" },
-      { property: "og:url", content: SITE_BLOG_URL },
-      { property: "og:image", content: shareImage.url },
-      { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:image", content: shareImage.url },
-    ],
+    meta: buildSeoMeta({
+      title: BLOG_TITLE,
+      description: BLOG_DESC,
+      path: "/blog",
+      keywords: "blog technique Landry Net, cybersécurité, administration systèmes, réseaux Cisco, développement web",
+    }),
     links: [{ rel: "canonical", href: SITE_BLOG_URL }],
     scripts: [
       {

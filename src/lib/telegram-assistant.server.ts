@@ -1,6 +1,6 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { getSecret, saveSecret } from "./secrets.server";
-import { generateGeminiContent } from "./gemini.server";
+import { generateGeminiContent, parseGeminiJson } from "./gemini.server";
 import {
   answerTelegramCallback,
   sendTelegramMessage,
@@ -153,13 +153,26 @@ async function callGemini(
   contents: Array<{ role: "user" | "model"; parts: Array<{ text: string }> }>,
   systemInstruction: string,
   temperature = 0.6,
+  responseMimeType?: "application/json" | "text/plain",
 ): Promise<string> {
   return generateGeminiContent({
     contents,
     systemInstruction,
     temperature,
-    maxOutputTokens: 2200,
+    maxOutputTokens: 2600,
+    ...(responseMimeType ? { responseMimeType } : {}),
   });
+}
+
+function stripMarkdownForTelegram(text: string): string {
+  return text
+    .replace(/^\s*(?:\*{3,}|-{3,}|_{3,})\s*$/gm, "")
+    .replace(/\*\*(.*?)\*\*/gs, "$1")
+    .replace(/__(.*?)__/gs, "$1")
+    .replace(/`{1,3}([^`]+)`{1,3}/g, "$1")
+    .replace(/^\s{0,3}#{1,6}\s+/gm, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
 }
 
 async function sendMenu(chatId: string) {
@@ -290,11 +303,11 @@ Retourne STRICTEMENT un JSON valide (sans markdown) avec :
       },
     ],
     "Tu es le rédacteur en chef technique de Landry Net. Ton style est clair, expert, structuré et orienté terrain. Réponds uniquement en JSON valide.",
+    0.6,
+    "application/json",
   );
 
-  const parsed = JSON.parse(raw.replace(/^```json\s*/i, "").replace(/```$/i, "").trim()) as Partial<
-    Extract<PendingAction, { kind: "blog" }>
-  >;
+  const parsed = parseGeminiJson<Partial<Extract<PendingAction, { kind: "blog" }>>>(raw);
   const id = String(Date.now());
   const action: Extract<PendingAction, { kind: "blog" }> = {
     kind: "blog",
@@ -354,11 +367,11 @@ Retourne STRICTEMENT un JSON valide (sans markdown) avec :
       },
     ],
     "Tu es le directeur technique de Landry Net. Rédige des études de cas précises, professionnelles et concrètes. Réponds uniquement en JSON valide.",
+    0.6,
+    "application/json",
   );
 
-  const parsed = JSON.parse(raw.replace(/^```json\s*/i, "").replace(/```$/i, "").trim()) as Partial<
-    Extract<PendingAction, { kind: "project" }>
-  >;
+  const parsed = parseGeminiJson<Partial<Extract<PendingAction, { kind: "project" }>>>(raw);
   const id = String(Date.now());
   const action: Extract<PendingAction, { kind: "project" }> = {
     kind: "project",
@@ -660,10 +673,11 @@ export async function handleTelegramUpdate(update: TelegramUpdate): Promise<void
       { role: "user" as const, parts: [{ text }] },
     ];
 
-    const reply = await callGemini(
+    const rawReply = await callGemini(
       contents,
-      "Tu es l'assistant privé et rédacteur expert de Landry Net (administration systèmes, réseaux, cybersécurité et développement web à Lubumbashi). Réponds de façon claire, structurée, concise et directement exploitable en français.",
+      "Tu es l'assistant privé et rédacteur expert de Landry Net (administration systèmes, réseaux, cybersécurité et développement web à Lubumbashi). Réponds de façon claire, structurée, concise et directement exploitable en français. RÈGLE STRICTE : n'utilise JAMAIS de syntaxe Markdown (pas de **, pas de ***, pas de ---, pas de ###, pas de backticks). Écris en texte brut lisible avec des sauts de ligne, des emojis sobres et des puces simples (•).",
     );
+    const reply = stripMarkdownForTelegram(rawReply);
 
     const nextHistory = [...history, { role: "user" as const, text }, { role: "model" as const, text: reply }].slice(-6);
     await supabaseAdmin

@@ -3,9 +3,9 @@ import { ArrowLeft, ArrowRight, Code2, Network, ShieldCheck } from "lucide-react
 import { Header } from "@/components/portfolio/Header";
 import { Footer } from "@/components/portfolio/Footer";
 import { Reveal } from "@/components/portfolio/Reveal";
-import { aboutPage, shareImage } from "@/content/portfolio";
+import { aboutPage } from "@/content/portfolio";
 import { absoluteUrl } from "@/lib/siteConfig";
-import { buildBreadcrumbSchema, buildPersonSchema } from "@/lib/seo";
+import { buildBreadcrumbSchema, buildPersonSchema, buildSeoMeta } from "@/lib/seo";
 
 const photo = {
   webp: "/landry-a-propos.webp",
@@ -20,24 +20,12 @@ const KEYWORDS =
 
 export const Route = createFileRoute("/a-propos")({
   head: () => ({
-    meta: [
-      { title: TITLE },
-      { name: "description", content: DESC },
-      { name: "keywords", content: KEYWORDS },
-      { property: "og:title", content: TITLE },
-      { property: "og:description", content: DESC },
-      { property: "og:type", content: "website" },
-      { property: "og:url", content: absoluteUrl("/a-propos") },
-      { name: "twitter:card", content: "summary_large_image" },
-      { property: "og:image", content: shareImage.url },
-      { property: "og:image:secure_url", content: shareImage.url },
-      { property: "og:image:type", content: "image/jpeg" },
-      { property: "og:image:width", content: String(shareImage.width) },
-      { property: "og:image:height", content: String(shareImage.height) },
-      { property: "og:image:alt", content: shareImage.alt },
-      { name: "twitter:image", content: shareImage.url },
-      { name: "twitter:image:alt", content: shareImage.alt },
-    ],
+    meta: buildSeoMeta({
+      title: TITLE,
+      description: DESC,
+      path: "/a-propos",
+      keywords: KEYWORDS,
+    }),
     links: [{ rel: "canonical", href: absoluteUrl("/a-propos") }],
     scripts: [
       {

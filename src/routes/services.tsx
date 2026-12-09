@@ -7,9 +7,8 @@ import { FaqSection } from "@/components/sections/FaqSection";
 import { ContactSection } from "@/components/sections/ContactSection";
 import { servicesQuery } from "@/lib/site-modules.queries";
 import type { ServiceIconKey } from "@/config/modules";
-import { shareImage } from "@/content/portfolio";
 import { absoluteUrl } from "@/lib/siteConfig";
-import { buildBreadcrumbSchema } from "@/lib/seo";
+import { buildBreadcrumbSchema, buildProfessionalServiceSchema, buildSeoMeta } from "@/lib/seo";
 
 const TITLE = "Services | Landry Net — Systèmes, Réseaux, Cybersécurité & Web";
 const DESC =
@@ -17,17 +16,12 @@ const DESC =
 
 export const Route = createFileRoute("/services")({
   head: () => ({
-    meta: [
-      { title: TITLE },
-      { name: "description", content: DESC },
-      { property: "og:title", content: TITLE },
-      { property: "og:description", content: DESC },
-      { property: "og:type", content: "website" },
-      { property: "og:url", content: absoluteUrl("/services") },
-      { name: "twitter:card", content: "summary_large_image" },
-      { property: "og:image", content: shareImage.url },
-      { name: "twitter:image", content: shareImage.url },
-    ],
+    meta: buildSeoMeta({
+      title: TITLE,
+      description: DESC,
+      path: "/services",
+      keywords: "services informatiques Lubumbashi, administration réseaux, cybersécurité, développement web RDC, Landry Net",
+    }),
     links: [{ rel: "canonical", href: absoluteUrl("/services") }],
     scripts: [
       {
@@ -38,6 +32,10 @@ export const Route = createFileRoute("/services")({
             { name: "Services", path: "/services" },
           ]),
         ),
+      },
+      {
+        type: "application/ld+json",
+        children: JSON.stringify(buildProfessionalServiceSchema()),
       },
     ],
   }),

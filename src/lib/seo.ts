@@ -8,6 +8,90 @@ import { absoluteUrl, SITE_URL } from "@/lib/siteConfig";
 export const DEFAULT_ROBOTS =
   "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1";
 
+export function buildSeoMeta(params: {
+  title: string;
+  description: string;
+  path: string;
+  keywords?: string;
+  ogType?: "website" | "article" | "profile";
+  image?: string;
+  imageAlt?: string;
+}) {
+  const url = absoluteUrl(params.path);
+  const image = params.image ? absoluteUrl(params.image) : shareImage.url;
+  const imageAlt = params.imageAlt || shareImage.alt;
+
+  return [
+    { title: params.title },
+    { name: "description", content: params.description },
+    ...(params.keywords ? [{ name: "keywords", content: params.keywords }] : []),
+    { property: "og:title", content: params.title },
+    { property: "og:description", content: params.description },
+    { property: "og:type", content: params.ogType ?? "website" },
+    { property: "og:url", content: url },
+    { property: "og:image", content: image },
+    { property: "og:image:secure_url", content: image },
+    { property: "og:image:type", content: "image/jpeg" },
+    { property: "og:image:width", content: String(shareImage.width) },
+    { property: "og:image:height", content: String(shareImage.height) },
+    { property: "og:image:alt", content: imageAlt },
+    { name: "twitter:card", content: "summary_large_image" },
+    { name: "twitter:title", content: params.title },
+    { name: "twitter:description", content: params.description },
+    { name: "twitter:image", content: image },
+    { name: "twitter:image:alt", content: imageAlt },
+  ];
+}
+
+/**
+ * Données structurées Schema.org pour l'activité professionnelle (ProfessionalService).
+ */
+export function buildProfessionalServiceSchema() {
+  return {
+    "@context": "https://schema.org",
+    "@type": "ProfessionalService",
+    "@id": `${SITE_URL}/#service`,
+    name: "Landry Net",
+    url: SITE_URL,
+    logo: shareImage.url,
+    image: shareImage.url,
+    description:
+      "Administration systèmes et réseaux, cybersécurité, sauvegarde, développement web sur mesure et maintenance informatique à Lubumbashi et à distance.",
+    email: profile.email,
+    telephone: profile.phone,
+    priceRange: "$$",
+    address: {
+      "@type": "PostalAddress",
+      addressLocality: "Lubumbashi",
+      addressRegion: "Haut-Katanga",
+      addressCountry: "CD",
+    },
+    areaServed: [
+      { "@type": "City", name: "Lubumbashi" },
+      { "@type": "AdministrativeArea", name: "Haut-Katanga" },
+      { "@type": "Country", name: "République Démocratique du Congo" },
+    ],
+    serviceType: [
+      "Administration Systèmes & Réseaux",
+      "Cybersécurité & Sauvegardes",
+      "Développement Web & Applications",
+      "Maintenance & Infogérance",
+    ],
+    sameAs: [
+      profile.linkedin,
+      profile.github,
+      profile.youtube,
+      profile.x,
+      profile.facebook,
+    ].filter(Boolean),
+    founder: {
+      "@type": "Person",
+      name: profile.name,
+      url: SITE_URL,
+    },
+  };
+}
+
 /**
  * Données structurées Schema.org pour la personne (Landry Kayoyo).
  */

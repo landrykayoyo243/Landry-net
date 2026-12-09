@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import nodemailer from "nodemailer";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { generateGeminiContent } from "./gemini.server";
+import { generateGeminiContent, parseGeminiJson } from "./gemini.server";
 import { BLOG_SIGNATURE_HTML } from "@/components/LandrySignature";
 import { SITE_URL } from "./siteConfig";
 import { profile } from "@/content/portfolio";
@@ -141,11 +141,11 @@ Retourne STRICTEMENT ce JSON :
       },
     ],
     temperature: 0.65,
-    maxOutputTokens: 1600,
+    maxOutputTokens: 2600,
+    responseMimeType: "application/json",
   });
 
-  const cleaned = raw.replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
-  const parsed = JSON.parse(cleaned) as { subject?: string; html?: string };
+  const parsed = parseGeminiJson<{ subject?: string; html?: string }>(raw);
   if (!parsed.subject || !parsed.html) {
     throw new Error("Réponse IA incomplète.");
   }
