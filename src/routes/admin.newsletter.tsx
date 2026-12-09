@@ -1,13 +1,20 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import type { Editor } from "@tiptap/react";
-import { Mail, Send, Sparkles, Trash2, Users } from "lucide-react";
+import { Download, Eye, Mail, Send, Sparkles, Trash2, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -68,11 +75,14 @@ function AdminNewsletterPage() {
   const [mode, setMode] = useState<EditorMode>("wysiwyg");
   const [editorInstance, setEditorInstance] = useState<Editor | null>(null);
 
-  // Envoi
+  // Envoi & aperçu
   const [testEmail, setTestEmail] = useState(profile.email);
   const [sendingTest, setSendingTest] = useState(false);
   const [sendingCampaign, setSendingCampaign] = useState(false);
   const [confirmSendOpen, setConfirmSendOpen] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewName, setPreviewName] = useState("Landry");
+  const [previewHtml, setPreviewHtml] = useState("");
 
   const loadData = async () => {
     try {
@@ -101,6 +111,51 @@ function AdminNewsletterPage() {
       return editorInstance.getHTML();
     }
     return htmlContent;
+  };
+
+  const personalizePreview = (input: string) => {
+    const displayName = previewName.trim() || "cher abonné";
+    const displayEmail = testEmail.trim() || profile.email;
+    return input
+      .replace(/@user\b/gi, displayName)
+      .replace(/@prenom\b/gi, displayName)
+      .replace(/\{\{\s*prenom\s*\}\}/gi, displayName)
+      .replace(/@email\b/gi, displayEmail);
+  };
+
+  const handleOpenPreview = () => {
+    setPreviewHtml(getCurrentHtml());
+    setPreviewOpen(true);
+  };
+
+  const handleExportCsv = () => {
+    if (subscribers.length === 0) {
+      toast.error("Aucun abonné à exporter.");
+      return;
+    }
+    const escapeCsv = (val: string) => `"${val.replace(/"/g, '""')}"`;
+    const header = ["Prénom", "Email", "Statut", "Date d'inscription"].map(escapeCsv).join(",");
+    const rows = subscribers.map((s) =>
+      [
+        s.name || "",
+        s.email,
+        s.status === "active" ? "Actif" : "Désabonné",
+        new Date(s.created_at).toLocaleDateString("fr-FR"),
+      ]
+        .map(escapeCsv)
+        .join(","),
+    );
+    const csv = `\uFEFF${[header, ...rows].join("\n")}`;
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `abonnes-newsletter-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    toast.success(`${subscribers.length} abonné(s) exporté(s) en CSV.`);
   };
 
   const handleGenerateAi = async (e: FormEvent) => {
@@ -350,15 +405,26 @@ function AdminNewsletterPage() {
                   </Button>
                 </div>
 
-                <Button
-                  type="button"
-                  disabled={activeSubscribers.length === 0 || sendingCampaign}
-                  onClick={() => setConfirmSendOpen(true)}
-                  className="gap-2 bg-gradient-primary"
-                >
-                  <Send size={15} />
-                  Envoyer à {activeSubscribers.length} abonné{activeSubscribers.length > 1 ? "s" : ""}
-                </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={handleOpenPreview}
+                    className="gap-1.5"
+                  >
+                    <Eye size={15} />
+                    Aperçu email
+                  </Button>
+                  <Button
+                    type="button"
+                    disabled={activeSubscribers.length === 0 || sendingCampaign}
+                    onClick={() => setConfirmSendOpen(true)}
+                    className="gap-2 bg-gradient-primary"
+                  >
+                    <Send size={15} />
+                    Envoyer à {activeSubscribers.length} abonné{activeSubscribers.length > 1 ? "s" : ""}
+                  </Button>
+                </div>
               </div>
             </CardContent>
           </Card>
@@ -370,8 +436,19 @@ function AdminNewsletterPage() {
           ) : (
             <div className="grid gap-6 lg:grid-cols-2">
               <Card>
-                <CardHeader>
+                <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
                   <CardTitle className="text-base">Liste des abonnés ({subscribers.length})</CardTitle>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleExportCsv}
+                    disabled={subscribers.length === 0}
+                    className="h-8 gap-1.5 text-xs"
+                  >
+                    <Download size={13} />
+                    Export CSV
+                  </Button>
                 </CardHeader>
                 <CardContent className="space-y-2.5 max-h-96 overflow-y-auto">
                   {subscribers.length === 0 ? (
@@ -438,6 +515,68 @@ function AdminNewsletterPage() {
           )}
         </TabsContent>
       </Tabs>
+
+      <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
+        <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Aperçu de l&apos;email avant envoi</DialogTitle>
+            <DialogDescription>
+              Rendu personnalisé avec la signature Landry Net et les liens du footer.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-muted/30 p-3 text-xs">
+            <Label htmlFor="preview-name" className="shrink-0 font-semibold">
+              Simuler @user :
+            </Label>
+            <Input
+              id="preview-name"
+              value={previewName}
+              onChange={(e) => setPreviewName(e.target.value)}
+              placeholder="Prénom de test..."
+              className="h-8 max-w-xs text-xs"
+            />
+          </div>
+
+          <div className="rounded-2xl border border-border bg-slate-50 p-4 sm:p-6 text-slate-800">
+            <div className="mx-auto max-w-[680px] rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-sm">
+              <div className="mb-5 border-b-2 border-blue-600 pb-3">
+                <p className="text-xs font-medium text-slate-500">
+                  Sujet :{" "}
+                  <span className="font-semibold text-slate-900">
+                    {personalizePreview(subject || "(Sans objet)")}
+                  </span>
+                </p>
+                <p className="mt-2 text-lg font-extrabold uppercase tracking-wider text-slate-900">
+                  <span className="text-blue-600">Landry</span> Net
+                </p>
+              </div>
+
+              <div
+                className="prose prose-sm max-w-none text-slate-700"
+                dangerouslySetInnerHTML={{ __html: personalizePreview(previewHtml) }}
+              />
+
+              <div className="mt-6 border-t border-slate-200 pt-4 text-center">
+                <LandrySignature size="sm" className="py-1" />
+                <div className="mt-3 flex flex-wrap items-center justify-center gap-2 text-xs font-semibold text-blue-600">
+                  <span>LinkedIn</span>
+                  <span className="text-slate-300">•</span>
+                  <span>Facebook</span>
+                  <span className="text-slate-300">•</span>
+                  <span>YouTube</span>
+                  <span className="text-slate-300">•</span>
+                  <span>Site web</span>
+                </div>
+                <p className="mt-3 text-[11px] text-slate-500">
+                  Vous recevez cet email car vous êtes inscrit à la newsletter Landry Net.
+                </p>
+                <p className="mt-1 text-[11px] text-blue-600 underline">Se désabonner en un clic</p>
+              </div>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <AlertDialog open={confirmSendOpen} onOpenChange={setConfirmSendOpen}>
         <AlertDialogContent>
