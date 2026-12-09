@@ -12,6 +12,7 @@ import {
 import {
   generateNewsletterWithAi,
   listSubscribers,
+  scheduleNewsletter,
   sendNewsletterCampaign,
 } from "./newsletter.server";
 import { DEFAULT_SERVICES, type ServiceItem } from "@/config/modules";
@@ -463,7 +464,7 @@ async function sendDraftPreview(chatId: string, action: PendingAction, headerNot
       "",
       fullBody,
       "",
-      "<i>💬 Vous pouvez me demander par message de modifier, corriger, raccourcir ou supprimer une partie avant d'envoyer.</i>",
+      "<i>💬 Vous pouvez me demander par message ou vocal de modifier, corriger, ou programmer l'envoi (ex : « programme-la pour demain à 9h »).</i>",
     ].join("\n"),
     [
       [
@@ -992,6 +993,14 @@ Si Landry demande de modifier, améliorer, corriger, reformuler, raccourcir, ral
 Si Landry demande d'annuler ou supprimer tout le brouillon en cours :
 { "intent": "delete_draft", "reply": "Confirmation courte sans Markdown" }
 
+${pending.kind === "newsletter" ? `Si Landry demande de programmer ou automatiser l'envoi de cette newsletter (date actuelle UTC : ${new Date().toISOString()}, fuseau local Lubumbashi UTC+2) :
+{
+  "intent": "schedule_draft",
+  "scheduledAt": "Date/heure ISO 8601 complète (ex: 2026-12-10T09:00:00+02:00)",
+  "recurrence": "once" | "weekly" | "monthly",
+  "reply": "Confirmation courte sans Markdown"
+}` : ""}
+
 Si Landry pose juste une autre question ou discute d'autre chose sans toucher au brouillon :
 { "intent": "chat", "reply": "Réponse directe, naturelle, sans aucun ** ni ### ni ---" }`,
               },
@@ -1004,9 +1013,11 @@ Si Landry pose juste une autre question ou discute d'autre chose sans toucher au
       );
 
       const decision = parseGeminiJson<{
-        intent?: "update_draft" | "delete_draft" | "chat";
+        intent?: "update_draft" | "delete_draft" | "schedule_draft" | "chat";
         note?: string;
         reply?: string;
+        scheduledAt?: string;
+        recurrence?: "once" | "weekly" | "monthly";
         subject?: string;
         html?: string;
         replyText?: string;
@@ -1028,6 +1039,36 @@ Si Landry pose juste une autre question ou discute d'autre chose sans toucher au
           .from("app_settings")
           .upsert({ key: historyKey, value: nextHistory as never }, { onConflict: "key" });
         await sendTelegramMessage({ chatId, text: reply });
+        return;
+      }
+
+      if (decision.intent === "schedule_draft" && pending.kind === "newsletter" && decision.scheduledAt) {
+        const scheduled = await scheduleNewsletter({
+          subject: pending.subject,
+          html: pending.html,
+          scheduledAt: decision.scheduledAt,
+          recurrence: decision.recurrence ?? "once",
+        });
+        await supabaseAdmin.from("app_settings").delete().eq("key", pendingKey);
+        const recurrenceLabel =
+          scheduled.recurrence === "weekly"
+            ? "Chaque semaine"
+            : scheduled.recurrence === "monthly"
+            ? "Chaque mois"
+            : "Envoi unique";
+        const confirmText = stripMarkdownForTelegram(
+          decision.reply ||
+            `Newsletter programmée pour le ${new Date(scheduled.scheduled_at).toLocaleString("fr-FR")} (${recurrenceLabel}).`,
+        );
+        const nextHistory = [...history, { role: "user" as const, text }, { role: "model" as const, text: confirmText }].slice(-20);
+        await supabaseAdmin
+          .from("app_settings")
+          .upsert({ key: historyKey, value: nextHistory as never }, { onConflict: "key" });
+        await sendTelegramMessage({
+          chatId,
+          parseMode: "HTML",
+          text: `🗓️ <b>Newsletter programmée</b>\n\n<b>Sujet :</b> ${escapeHtml(scheduled.subject)}\n<b>Date :</b> ${escapeHtml(new Date(scheduled.scheduled_at).toLocaleString("fr-FR"))}\n<b>Fréquence :</b> ${recurrenceLabel}`,
+        });
         return;
       }
 
