@@ -2,6 +2,7 @@ import nodemailer from "nodemailer";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { getSecret, saveSecret } from "./secrets.server";
 import { generateGeminiContent, parseGeminiJson } from "./gemini.server";
+import { uploadBufferToCloudinary } from "./cloudinary.server";
 import {
   answerTelegramCallback,
   downloadTelegramFile,
@@ -34,6 +35,8 @@ export interface TelegramUpdate {
     chat?: { id?: number | string };
     from?: { id?: number | string; first_name?: string; username?: string };
     text?: string;
+    caption?: string;
+    photo?: Array<{ file_id?: string; width?: number; height?: number; file_size?: number }>;
     voice?: { file_id?: string; mime_type?: string; duration?: number };
     audio?: { file_id?: string; mime_type?: string; duration?: number };
   };
@@ -55,6 +58,7 @@ type PendingAction =
       reading_time: number;
       seo_description: string;
       htmlContent: string;
+      cover_url?: string;
     }
   | {
       kind: "project";
@@ -66,6 +70,8 @@ type PendingAction =
       summary: string;
       technologies: string[];
       htmlContent: string;
+      image_url?: string;
+      gallery?: string[];
     }
   | {
       kind: "newsletter";
@@ -94,6 +100,17 @@ type PendingAction =
       newScheduledAt?: string;
       newRecurrence?: "once" | "weekly" | "monthly";
     };
+
+interface QueuedMediaItem {
+  id: string;
+  url: string;
+  alt: string;
+  caption: string;
+  roleHint: "cover" | "section" | "gallery" | "auto";
+  created_at: string;
+}
+
+const MEDIA_QUEUE_PREFIX = "tg_media_queue_";
 
 function formatLubumbashiDate(iso: string): string {
   return new Date(iso).toLocaleString("fr-FR", { timeZone: "Africa/Lubumbashi" });
@@ -412,6 +429,7 @@ async function sendDraftPreview(chatId: string, action: PendingAction, headerNot
         `<b>Titre :</b> ${escapeHtml(action.title)}`,
         `<b>Catégorie :</b> ${escapeHtml(action.category)} · ${action.reading_time} min`,
         `<b>Résumé SEO :</b> ${escapeHtml(action.seo_description)}`,
+        ...(action.cover_url ? [`<b>Couverture :</b> ✅ Image Cloudinary attachée`] : []),
         "",
         fullBody,
         "",
@@ -438,6 +456,8 @@ async function sendDraftPreview(chatId: string, action: PendingAction, headerNot
         `<b>Domaine :</b> ${escapeHtml(action.tag)}`,
         `<b>Stack :</b> ${escapeHtml(action.technologies.join(", ") || "—")}`,
         `<b>Résumé :</b> ${escapeHtml(action.summary)}`,
+        ...(action.image_url ? [`<b>Couverture :</b> ✅ Image Cloudinary attachée`] : []),
+        ...(action.gallery && action.gallery.length > 0 ? [`<b>Galerie :</b> ${action.gallery.length} photo(s)`] : []),
         "",
         fullBody,
         "",
@@ -499,21 +519,176 @@ async function sendDraftPreview(chatId: string, action: PendingAction, headerNot
   );
 }
 
+async function getQueuedMedia(chatId: string): Promise<QueuedMediaItem[]> {
+  const { data } = await supabaseAdmin
+    .from("app_settings")
+    .select("value")
+    .eq("key", `${MEDIA_QUEUE_PREFIX}${chatId}`)
+    .maybeSingle();
+  return Array.isArray(data?.value) ? (data.value as QueuedMediaItem[]) : [];
+}
+
+async function clearQueuedMedia(chatId: string) {
+  await supabaseAdmin.from("app_settings").delete().eq("key", `${MEDIA_QUEUE_PREFIX}${chatId}`);
+}
+
+async function handleIncomingPhoto(chatId: string, fileId: string, caption: string) {
+  await sendTelegramTyping(chatId);
+
+  const pendingKey = `tg_pending_action_${chatId}`;
+  const { data: pendingSetting } = await supabaseAdmin
+    .from("app_settings")
+    .select("value")
+    .eq("key", pendingKey)
+    .maybeSingle();
+  const pending = pendingSetting?.value as PendingAction | undefined;
+
+  const file = await downloadTelegramFile(fileId);
+  const folder = pending?.kind === "blog" ? "blog" : "projets";
+
+  // Analyse rapide (alt SEO + rôle) + Upload Cloudinary en parallèle
+  const [visionRaw, uploaded] = await Promise.all([
+    generateGeminiContent({
+      systemInstruction:
+        "Tu analyses une photo envoyée pour un article ou un projet Landry Net. Réponds uniquement en JSON valide.",
+      contents: [
+        {
+          role: "user",
+          parts: [
+            {
+              text: `Légende fournie par Landry : "${caption || "Aucune légende"}"
+Détermine :
+1. Un texte alternatif SEO concis en français (max 110 caractères) décrivant l'image.
+2. Le rôle souhaité selon la légende : "cover" (couverture/principale/vignette), "gallery" (galerie), "section" (dans une section précise du texte), ou "auto" (non précisé).
+Retourne STRICTEMENT : { "alt": "...", "roleHint": "cover" | "section" | "gallery" | "auto" }`,
+            },
+            { inlineData: { mimeType: file.mimeType, data: file.base64 } },
+          ],
+        },
+      ],
+      temperature: 0.2,
+      maxOutputTokens: 300,
+      responseMimeType: "application/json",
+    }).catch(() => '{"alt":"Illustration Landry Net","roleHint":"auto"}'),
+    uploadBufferToCloudinary({
+      base64: file.base64,
+      mimeType: file.mimeType,
+      folder,
+    }),
+  ]);
+
+  const vision = parseGeminiJson<{ alt?: string; roleHint?: "cover" | "section" | "gallery" | "auto" }>(visionRaw);
+  const alt = vision.alt?.trim() || caption || "Illustration Landry Net";
+  const roleHint = vision.roleHint || "auto";
+
+  if (pending && (pending.kind === "blog" || pending.kind === "project")) {
+    const figureHtml = `<figure style="margin:24px 0;"><img src="${uploaded.url}" alt="${escapeHtml(alt)}" style="width:100%;border-radius:16px;" />${caption ? `<figcaption style="margin-top:8px;font-size:13px;color:#64748b;text-align:center;">${escapeHtml(caption)}</figcaption>` : ""}</figure>`;
+    const hasCover = pending.kind === "blog" ? Boolean(pending.cover_url) : Boolean(pending.image_url);
+
+    if (roleHint === "cover" || (!hasCover && roleHint === "auto")) {
+      const updated: PendingAction =
+        pending.kind === "blog"
+          ? { ...pending, cover_url: uploaded.url }
+          : { ...pending, image_url: uploaded.url };
+      await savePendingAction(chatId, updated);
+      await sendDraftPreview(chatId, updated, "Photo définie comme couverture du brouillon.");
+      return;
+    }
+
+    if (pending.kind === "project" && roleHint === "gallery") {
+      const updated: PendingAction = {
+        ...pending,
+        gallery: [...(pending.gallery ?? []), uploaded.url],
+      };
+      await savePendingAction(chatId, updated);
+      await sendDraftPreview(chatId, updated, "Photo ajoutée à la galerie du projet.");
+      return;
+    }
+
+    // Insertion dans une section du contenu HTML via Gemini
+    const updatedHtmlRaw = await callGemini(
+      [
+        {
+          role: "user",
+          parts: [
+            {
+              text: `Voici le contenu HTML actuel :
+${pending.htmlContent}
+
+Landry souhaite insérer ce bloc image :
+${figureHtml}
+
+Indication de Landry : "${caption || "Insère cette image à l'endroit le plus pertinent dans l'article/projet."}"
+
+Retourne STRICTEMENT un JSON valide : { "htmlContent": "...le HTML complet avec l'image insérée au bon endroit..." }`,
+            },
+          ],
+        },
+      ],
+      "Tu insères proprement un bloc <figure> dans un contenu HTML sans modifier le reste du texte. Réponds uniquement en JSON valide.",
+      0.2,
+      "application/json",
+    );
+    const updatedParsed = parseGeminiJson<{ htmlContent?: string }>(updatedHtmlRaw);
+    const nextHtml = updatedParsed.htmlContent?.trim() || `${pending.htmlContent}\n${figureHtml}`;
+    const updated: PendingAction = { ...pending, htmlContent: nextHtml };
+    await savePendingAction(chatId, updated);
+    await sendDraftPreview(chatId, updated, "Photo insérée dans le contenu.");
+    return;
+  }
+
+  // Pas de brouillon actif : ajouter à la file d'attente média
+  const queue = await getQueuedMedia(chatId);
+  const item: QueuedMediaItem = {
+    id: String(Date.now()),
+    url: uploaded.url,
+    alt,
+    caption,
+    roleHint,
+    created_at: new Date().toISOString(),
+  };
+  const nextQueue = [...queue, item].slice(-8);
+  await supabaseAdmin
+    .from("app_settings")
+    .upsert({ key: `${MEDIA_QUEUE_PREFIX}${chatId}`, value: nextQueue as never }, { onConflict: "key" });
+
+  await sendTelegramMessage({
+    chatId,
+    parseMode: "HTML",
+    text: [
+      "🖼️ <b>Photo hébergée sur Cloudinary</b>",
+      `<b>Description SEO :</b> ${escapeHtml(alt)}`,
+      `<b>File d'attente :</b> ${nextQueue.length} photo(s) prête(s)`,
+      "",
+      "Lancez maintenant <code>/article &lt;sujet&gt;</code> ou <code>/projet &lt;sujet&gt;</code> pour les intégrer automatiquement.",
+    ].join("\n"),
+  });
+}
+
 async function handleDraftArticle(chatId: string, topic: string) {
   await sendTelegramTyping(chatId);
+  const queuedMedia = await getQueuedMedia(chatId);
+  const mediaPrompt =
+    queuedMedia.length > 0
+      ? `\n\nPhotos déjà envoyées par Landry (hébergées sur Cloudinary) à intégrer intelligemment :\n${queuedMedia
+          .map((m, i) => `${i + 1}. url="${m.url}" | alt="${m.alt}" | role="${m.roleHint}" | légende="${m.caption}"`)
+          .join("\n")}\n- Utilise une photo "cover" (ou la 1ère photo) pour "cover_url".\n- Insère les autres photos dans "htmlContent" avec <figure style="margin:24px 0;"><img src="..." alt="..." style="width:100%;border-radius:16px;" /><figcaption>...</figcaption></figure> aux sections pertinentes.`
+      : "";
+
   const raw = await callGemini(
     [
       {
         role: "user",
         parts: [
           {
-            text: `Rédige un article de blog technique complet, structuré, pédagogique et de haute qualité éditoriale pour Landry Net (systèmes, réseaux, cybersécurité, développement web) sur le sujet : "${topic}".
+            text: `Rédige un article de blog technique complet, structuré, pédagogique et de haute qualité éditoriale pour Landry Net (systèmes, réseaux, cybersécurité, développement web) sur le sujet : "${topic}".${mediaPrompt}
 Retourne STRICTEMENT un JSON valide (sans markdown) avec :
 {
   "title": "Titre percutant et professionnel",
   "category": "Réseaux | Cybersécurité | Systèmes | Développement Web",
   "reading_time": 4,
   "seo_description": "Résumé SEO accrocheur (130-155 caractères)",
+  "cover_url": "${queuedMedia[0]?.url ?? ""}",
   "htmlContent": "<p>Introduction engageante...</p><h2>1. Contexte et enjeux</h2><p>...</p><ul><li>...</li></ul><h2>2. Bonnes pratiques</h2><p>...</p><h2>Conclusion</h2><p>...</p>"
 }`,
           },
@@ -527,6 +702,7 @@ Retourne STRICTEMENT un JSON valide (sans markdown) avec :
 
   const parsed = parseGeminiJson<Partial<Extract<PendingAction, { kind: "blog" }>>>(raw);
   const id = String(Date.now());
+  const coverUrl = parsed.cover_url?.trim() || queuedMedia.find((m) => m.roleHint === "cover")?.url || queuedMedia[0]?.url;
   const action: Extract<PendingAction, { kind: "blog" }> = {
     kind: "blog",
     id,
@@ -536,21 +712,31 @@ Retourne STRICTEMENT un JSON valide (sans markdown) avec :
     reading_time: Number(parsed.reading_time) || 4,
     seo_description: parsed.seo_description?.trim() || "",
     htmlContent: parsed.htmlContent?.trim() || `<p>${escapeHtml(topic)}</p>`,
+    ...(coverUrl ? { cover_url: coverUrl } : {}),
   };
 
+  if (queuedMedia.length > 0) await clearQueuedMedia(chatId);
   await savePendingAction(chatId, action);
   await sendDraftPreview(chatId, action);
 }
 
 async function handleDraftProject(chatId: string, topic: string) {
   await sendTelegramTyping(chatId);
+  const queuedMedia = await getQueuedMedia(chatId);
+  const mediaPrompt =
+    queuedMedia.length > 0
+      ? `\n\nPhotos déjà envoyées par Landry (hébergées sur Cloudinary) à intégrer intelligemment :\n${queuedMedia
+          .map((m, i) => `${i + 1}. url="${m.url}" | alt="${m.alt}" | role="${m.roleHint}" | légende="${m.caption}"`)
+          .join("\n")}\n- Utilise une photo "cover" (ou la 1ère) pour "image_url".\n- Insère les photos de section dans "htmlContent" avec <figure style="margin:24px 0;"><img src="..." alt="..." style="width:100%;border-radius:16px;" /><figcaption>...</figcaption></figure>.\n- Mets les photos supplémentaires (ou "gallery") dans "gallery": ["url1", ...].`
+      : "";
+
   const raw = await callGemini(
     [
       {
         role: "user",
         parts: [
           {
-            text: `Rédige une étude de cas / réalisation technique complète et crédible pour Landry Net sur le sujet : "${topic}".
+            text: `Rédige une étude de cas / réalisation technique complète et crédible pour Landry Net sur le sujet : "${topic}".${mediaPrompt}
 Retourne STRICTEMENT un JSON valide (sans markdown) avec :
 {
   "title": "Titre de la réalisation",
@@ -558,6 +744,8 @@ Retourne STRICTEMENT un JSON valide (sans markdown) avec :
   "intro": "Phrase d'accroche claire (1-2 phrases)",
   "summary": "Résumé synthétique pour la carte projet",
   "technologies": ["Tech1", "Tech2", "Tech3"],
+  "image_url": "${queuedMedia[0]?.url ?? ""}",
+  "gallery": [],
   "htmlContent": "<h2>Contexte &amp; Problématique</h2><p>...</p><h2>Architecture &amp; Solution mise en œuvre</h2><p>...</p><ul><li>...</li></ul><h2>Résultats &amp; Bénéfices</h2><p>...</p>"
 }`,
           },
@@ -571,6 +759,11 @@ Retourne STRICTEMENT un JSON valide (sans markdown) avec :
 
   const parsed = parseGeminiJson<Partial<Extract<PendingAction, { kind: "project" }>>>(raw);
   const id = String(Date.now());
+  const imageUrl = parsed.image_url?.trim() || queuedMedia.find((m) => m.roleHint === "cover")?.url || queuedMedia[0]?.url;
+  const galleryUrls = Array.isArray(parsed.gallery)
+    ? parsed.gallery.filter((u): u is string => typeof u === "string" && Boolean(u.trim()))
+    : queuedMedia.filter((m) => m.url !== imageUrl).map((m) => m.url);
+
   const action: Extract<PendingAction, { kind: "project" }> = {
     kind: "project",
     id,
@@ -581,8 +774,11 @@ Retourne STRICTEMENT un JSON valide (sans markdown) avec :
     summary: parsed.summary?.trim() || "",
     technologies: Array.isArray(parsed.technologies) ? parsed.technologies : [],
     htmlContent: parsed.htmlContent?.trim() || `<p>${escapeHtml(topic)}</p>`,
+    ...(imageUrl ? { image_url: imageUrl } : {}),
+    ...(galleryUrls.length > 0 ? { gallery: galleryUrls } : {}),
   };
 
+  if (queuedMedia.length > 0) await clearQueuedMedia(chatId);
   await savePendingAction(chatId, action);
   await sendDraftPreview(chatId, action);
 }
@@ -801,6 +997,7 @@ async function handleCallback(update: NonNullable<TelegramUpdate["callback_query
         reading_time: pending.reading_time,
         seo_description: pending.seo_description,
         summary: pending.seo_description,
+        cover_url: pending.cover_url ?? null,
         content: { version: 2, html: pending.htmlContent, seo_title: pending.title, seo_description: pending.seo_description },
         status,
         ...(status === "published" ? { published_at: new Date().toISOString() } : {}),
@@ -829,8 +1026,9 @@ async function handleCallback(update: NonNullable<TelegramUpdate["callback_query
         tag: pending.tag,
         intro: pending.intro,
         summary: pending.summary,
+        image_url: pending.image_url ?? null,
         technologies: pending.technologies,
-        content: { version: 2, html: pending.htmlContent, gallery: [] },
+        content: { version: 2, html: pending.htmlContent, gallery: pending.gallery ?? [] },
         status,
       } as never);
 
@@ -940,7 +1138,11 @@ export async function handleTelegramUpdate(update: TelegramUpdate): Promise<void
   const chatId = message?.chat?.id ? String(message.chat.id) : undefined;
   let text = message?.text?.trim();
   const voiceFileId = message?.voice?.file_id || message?.audio?.file_id;
-  if (!chatId || (!text && !voiceFileId)) return;
+  const largestPhoto = Array.isArray(message?.photo) && message.photo.length > 0
+    ? message.photo[message.photo.length - 1]
+    : undefined;
+  const photoFileId = largestPhoto?.file_id;
+  if (!chatId || (!text && !voiceFileId && !photoFileId)) return;
 
   // Vérifier d'abord s'il s'agit d'un code d'appairage (/link LN-123456 ou LN-123456)
   if (text && (await tryCompletePairing(chatId, text))) {
@@ -956,6 +1158,10 @@ export async function handleTelegramUpdate(update: TelegramUpdate): Promise<void
   }
 
   try {
+    if (photoFileId) {
+      await handleIncomingPhoto(chatId, photoFileId, message?.caption?.trim() || "");
+      return;
+    }
     if (!text && voiceFileId) {
       await sendTelegramTyping(chatId);
       const audio = await downloadTelegramFile(voiceFileId);
@@ -1004,8 +1210,8 @@ export async function handleTelegramUpdate(update: TelegramUpdate): Promise<void
       return;
     }
 
-    if (text.startsWith("/article") || text.startsWith("/brouillon")) {
-      const topic = text.replace(/^\/(?:article|brouillon)\s*/i, "").trim();
+    if (/(?:^|\s)\/(?:article|brouillon)\b/i.test(text)) {
+      const topic = text.replace(/(?:^|\s)\/(?:article|brouillon)\b\s*/gi, " ").trim();
       if (!topic) {
         await sendTelegramMessage({ chatId, text: "Précisez un sujet, ex : /article Sécuriser un réseau d'entreprise" });
         return;
@@ -1014,8 +1220,8 @@ export async function handleTelegramUpdate(update: TelegramUpdate): Promise<void
       return;
     }
 
-    if (text.startsWith("/projet")) {
-      const topic = text.replace(/^\/projet\s*/i, "").trim();
+    if (/(?:^|\s)\/projet\b/i.test(text)) {
+      const topic = text.replace(/(?:^|\s)\/projet\b\s*/gi, " ").trim();
       if (!topic) {
         await sendTelegramMessage({ chatId, text: "Précisez un sujet, ex : /projet Déploiement VLAN et pare-feu PME" });
         return;
@@ -1024,8 +1230,8 @@ export async function handleTelegramUpdate(update: TelegramUpdate): Promise<void
       return;
     }
 
-    if (text.startsWith("/newsletter")) {
-      const topic = text.replace(/^\/newsletter\s*/i, "").trim();
+    if (/(?:^|\s)\/newsletter\b/i.test(text)) {
+      const topic = text.replace(/(?:^|\s)\/newsletter\b\s*/gi, " ").trim();
       if (!topic) {
         await sendTelegramMessage({ chatId, text: "Précisez un sujet, ex : /newsletter Les 5 réflexes cybersécurité en 2026" });
         return;
@@ -1303,6 +1509,12 @@ Voici les éléments existants sur le site Landry Net :${scheduledSummary}${post
 
 Message de Landry : "${text}"
 
+Si Landry demande de RÉDIGER ou CRÉER un nouvel article de blog, une nouvelle réalisation/étude de cas, ou une nouvelle newsletter (même sans slash /), PASSE DIRECTEMENT À L'ACTION et retourne STRICTEMENT ce JSON (ne réponds JAMAIS "je te prépare ça" en chat) :
+{
+  "intent": "draft_article" | "draft_project" | "draft_newsletter",
+  "topic": "Sujet complet et instructions précises demandées par Landry (incluant liens, contexte, détails)"
+}
+
 Si Landry demande de modifier, reprogrammer, renommer, publier ou dépublier (passer en brouillon) un élément existant ci-dessus (newsletter programmée, article de blog ou réalisation), identifie l'élément exact et retourne STRICTEMENT ce JSON pour lui demander confirmation (RÈGLE DE SÉCURITÉ : ne propose JAMAIS de suppression depuis Telegram ; si Landry demande de supprimer un élément existant, réponds en "chat" que la suppression se fait uniquement depuis l'interface admin web pour plus de sécurité) :
 {
   "intent": "confirm_existing_action",
@@ -1335,7 +1547,8 @@ Sinon, pour toute autre question ou discussion :
     );
 
     const decision = parseGeminiJson<{
-      intent?: "confirm_existing_action" | "chat";
+      intent?: "draft_article" | "draft_project" | "draft_newsletter" | "confirm_existing_action" | "chat";
+      topic?: string;
       targetKind?: "scheduled_newsletter" | "blog_post" | "project";
       targetId?: string;
       targetLabel?: string;
@@ -1347,6 +1560,19 @@ Sinon, pour toute autre question ou discussion :
       question?: string;
       reply?: string;
     }>(rawDecision);
+
+    if (decision.intent === "draft_article" && decision.topic?.trim()) {
+      await handleDraftArticle(chatId, decision.topic.trim());
+      return;
+    }
+    if (decision.intent === "draft_project" && decision.topic?.trim()) {
+      await handleDraftProject(chatId, decision.topic.trim());
+      return;
+    }
+    if (decision.intent === "draft_newsletter" && decision.topic?.trim()) {
+      await handleDraftNewsletter(chatId, decision.topic.trim());
+      return;
+    }
 
     if (
       decision.intent === "confirm_existing_action" &&

@@ -157,6 +157,12 @@ export async function downloadTelegramFile(
     ? "audio/wav"
     : lower.endsWith(".m4a")
     ? "audio/mp4"
+    : lower.endsWith(".png")
+    ? "image/png"
+    : lower.endsWith(".webp")
+    ? "image/webp"
+    : lower.endsWith(".jpg") || lower.endsWith(".jpeg")
+    ? "image/jpeg"
     : "audio/ogg";
 
   return { base64, mimeType };
