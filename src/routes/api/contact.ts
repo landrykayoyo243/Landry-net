@@ -50,7 +50,6 @@ export const Route = createFileRoute("/api/contact")({
               .insert({
                 name,
                 email,
-                subject,
                 message: formattedMessage,
                 status: "unread",
               })

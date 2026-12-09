@@ -252,8 +252,8 @@ async function callGemini(
   });
 }
 
-function stripMarkdownForTelegram(text: string): string {
-  return text
+function stripMarkdownForTelegram(text: string, replaceAtUser = false): string {
+  let cleaned = text
     .replace(/^\s*(?:\*{3,}|-{3,}|_{3,})\s*$/gm, "")
     .replace(/\*\*(.*?)\*\*/gs, "$1")
     .replace(/__(.*?)__/gs, "$1")
@@ -261,6 +261,11 @@ function stripMarkdownForTelegram(text: string): string {
     .replace(/^\s{0,3}#{1,6}\s+/gm, "")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
+
+  if (replaceAtUser) {
+    cleaned = cleaned.replace(/@user\b/gi, "Landry");
+  }
+  return cleaned;
 }
 
 async function sendMenu(chatId: string) {
@@ -613,15 +618,19 @@ async function sendClientReplyEmail(params: {
 async function handlePrepareEmailReply(chatId: string, messageId: string) {
   await sendTelegramTyping(chatId);
   const { data, error } = await (supabaseAdmin.from("contact_messages" as never) as ReturnType<typeof supabaseAdmin.from>)
-    .select("id, name, email, subject, message")
+    .select("id, name, email, message")
     .eq("id", messageId)
     .maybeSingle();
 
-  const row = data as { id: string; name: string; email: string; subject?: string | null; message: string } | null;
+  const row = data as { id: string; name: string; email: string; message: string } | null;
   if (error || !row) {
+    console.error("[handlePrepareEmailReply] message lookup failed:", messageId, error);
     await sendTelegramMessage({ chatId, text: "❌ Message introuvable dans la base." });
     return;
   }
+
+  const subjectMatch = row.message.match(/^\[Objet\s*:\s*(.+)\]$/im);
+  const extractedSubject = subjectMatch?.[1]?.trim() || "Votre demande — Landry Net";
 
   const raw = await callGemini(
     [
@@ -632,11 +641,11 @@ async function handlePrepareEmailReply(chatId: string, messageId: string) {
             text: `Un client vient de m'envoyer ce message via mon site Landry Net :
 Nom : ${row.name}
 Email : ${row.email}
-Objet : ${row.subject || "Demande de renseignement"}
+Objet : ${extractedSubject}
 Contenu :
 ${row.message}
 
-Rédige une réponse email chaleureuse, humaine, directe et professionnelle à la première personne (« je », « bonjour ... »), comme si c'était moi (Landry Kayoyo) qui répondais directement. Propose un échange ou un créneau si pertinent. N'utilise PAS de Markdown (** ou ###).
+Rédige une réponse email chaleureuse, humaine, directe et professionnelle à la première personne (« je », « bonjour ... »), comme si c'était moi (Landry Kayoyo) qui répondais directement. Propose un échange ou un créneau si pertinent. N'utilise PAS de Markdown (** ou ###) et n'utilise PAS @user.
 Retourne STRICTEMENT un JSON valide :
 {
   "subject": "Re: ...",
@@ -659,8 +668,12 @@ Retourne STRICTEMENT un JSON valide :
     messageId: row.id,
     recipientName: row.name,
     recipientEmail: row.email,
-    subject: parsed.subject?.trim() || `Re: ${row.subject || "Votre demande — Landry Net"}`,
-    replyText: stripMarkdownForTelegram(parsed.replyText?.trim() || `Bonjour ${row.name},\n\nMerci pour votre message. Je reviens vers vous très vite pour en discuter.\n\nBien cordialement,\nLandry Kayoyo`),
+    subject: parsed.subject?.trim() || `Re: ${extractedSubject}`,
+    replyText: stripMarkdownForTelegram(
+      parsed.replyText?.trim() ||
+        `Bonjour ${row.name},\n\nMerci pour votre message. Je reviens vers vous très vite pour en discuter.\n\nBien cordialement,\nLandry Kayoyo`,
+      true,
+    ),
   };
 
   await savePendingAction(chatId, action);
@@ -945,6 +958,30 @@ export async function handleTelegramUpdate(update: TelegramUpdate): Promise<void
       return;
     }
 
+    // Détecter une demande naturelle de réponse à un client (ex : "répondre à Jean Kabuya")
+    const replyIntentMatch = text.match(/^(?:répondre|repondre|réponds|reponds)\s+(?:à|a|au\s+message\s+de)\s+(.+)$/i);
+    if (replyIntentMatch?.[1]) {
+      const targetQuery = replyIntentMatch[1].trim();
+      const { data: matchedRows } = await (
+        supabaseAdmin.from("contact_messages" as never) as ReturnType<typeof supabaseAdmin.from>
+      )
+        .select("id, name, email")
+        .or(`name.ilike.%${targetQuery}%,email.ilike.%${targetQuery}%`)
+        .order("created_at", { ascending: false })
+        .limit(1);
+
+      const match = (matchedRows as Array<{ id: string; name: string }> | null)?.[0];
+      if (!match) {
+        await sendTelegramMessage({
+          chatId,
+          text: `Aucun message trouvé pour « ${targetQuery} ». Tapez /messages pour voir la liste des messages reçus.`,
+        });
+        return;
+      }
+      await handlePrepareEmailReply(chatId, match.id);
+      return;
+    }
+
     // Conversation libre avec mémoire étendue (20 derniers messages) + retouche interactive du brouillon actif
     await sendTelegramTyping(chatId);
     const historyKey = `tg_history_${chatId}`;
@@ -1121,7 +1158,7 @@ Si Landry pose juste une autre question ou discute d'autre chose sans toucher au
       }
 
       if (decision.reply) {
-        const reply = stripMarkdownForTelegram(decision.reply);
+        const reply = stripMarkdownForTelegram(decision.reply, true);
         const nextHistory = [...history, { role: "user" as const, text }, { role: "model" as const, text: reply }].slice(-20);
         await supabaseAdmin
           .from("app_settings")
@@ -1131,6 +1168,21 @@ Si Landry pose juste une autre question ou discute d'autre chose sans toucher au
       }
     }
 
+    const { data: recentMsgs } = await (
+      supabaseAdmin.from("contact_messages" as never) as ReturnType<typeof supabaseAdmin.from>
+    )
+      .select("name, email, message, status, created_at")
+      .order("created_at", { ascending: false })
+      .limit(5);
+
+    const recentMessagesSummary = Array.isArray(recentMsgs) && recentMsgs.length > 0
+      ? `\n\nDerniers messages clients reçus sur le site (pour référence si Landry te pose une question dessus) :\n${(
+          recentMsgs as Array<{ name: string; email: string; message: string; status: string }>
+        )
+          .map((m, i) => `${i + 1}. ${m.name} (${m.email}) [${m.status}] : ${m.message.replace(/\s+/g, " ").slice(0, 180)}`)
+          .join("\n")}`
+      : "";
+
     const contents = [
       ...history.map((h) => ({ role: h.role, parts: [{ text: h.text }] })),
       { role: "user" as const, parts: [{ text }] },
@@ -1138,9 +1190,9 @@ Si Landry pose juste une autre question ou discute d'autre chose sans toucher au
 
     const rawReply = await callGemini(
       contents,
-      "Tu es l'assistant personnel de Landry Kayoyo (Landry Net, administration systèmes, réseaux, cybersécurité et développement web à Lubumbashi). Tu te souviens de toute la discussion en cours. Rédige avec un ton naturel, humain et concret à la première personne (« je », « mon équipe »), jamais comme un robot ni avec des formules toutes faites d'IA. RÈGLE STRICTE : n'utilise JAMAIS de syntaxe Markdown (pas de **, pas de ***, pas de ---, pas de ###, pas de backticks). Écris en texte brut lisible avec des sauts de ligne, des emojis sobres et des puces simples (•).",
+      `Tu es l'assistant personnel de Landry Kayoyo (Landry Net, administration systèmes, réseaux, cybersécurité et développement web à Lubumbashi). Tu te souviens de toute la discussion en cours. Parle directement à Landry de façon naturelle, humaine et concrète. RÈGLES STRICTES : n'utilise JAMAIS « @user » dans tes messages Telegram (cette variable sert uniquement dans les newsletters), et n'utilise JAMAIS de syntaxe Markdown (pas de **, pas de ***, pas de ---, pas de ###, pas de backticks). Écris en texte brut lisible avec des sauts de ligne et des puces simples (•).${recentMessagesSummary}`,
     );
-    const reply = stripMarkdownForTelegram(rawReply);
+    const reply = stripMarkdownForTelegram(rawReply, true);
 
     const nextHistory = [...history, { role: "user" as const, text }, { role: "model" as const, text: reply }].slice(-20);
     await supabaseAdmin
