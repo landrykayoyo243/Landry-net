@@ -2,10 +2,14 @@ import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import { verifyAdminRequest, jsonResponse } from "@/lib/server-auth";
 import {
+  cancelScheduledNewsletter,
   deleteSubscriber,
   generateNewsletterWithAi,
   listCampaigns,
+  listScheduledNewsletters,
   listSubscribers,
+  processDueScheduledNewsletters,
+  scheduleNewsletter,
   sendNewsletterCampaign,
 } from "@/lib/newsletter.server";
 
@@ -25,6 +29,17 @@ const postSchema = z.discriminatedUnion("action", [
     subject: z.string().trim().min(1, "Le sujet est requis").max(200),
     html: z.string().trim().min(1, "Le contenu est requis"),
   }),
+  z.object({
+    action: z.literal("schedule_campaign"),
+    subject: z.string().trim().min(1, "Le sujet est requis").max(200),
+    html: z.string().trim().min(1, "Le contenu est requis"),
+    scheduledAt: z.string().trim().min(1, "La date est requise"),
+    recurrence: z.enum(["once", "weekly", "monthly"]).default("once"),
+  }),
+  z.object({
+    action: z.literal("cancel_schedule"),
+    id: z.string().trim().min(1),
+  }),
 ]);
 
 export const Route = createFileRoute("/api/admin/newsletter")({
@@ -34,8 +49,15 @@ export const Route = createFileRoute("/api/admin/newsletter")({
         const auth = await verifyAdminRequest(request);
         if (!auth.authorized) return jsonResponse({ error: auth.error }, auth.status);
 
-        const [subscribers, campaigns] = await Promise.all([listSubscribers(), listCampaigns()]);
-        return jsonResponse({ subscribers, campaigns });
+        const origin = new URL(request.url).origin;
+        await processDueScheduledNewsletters(origin).catch(() => {});
+
+        const [subscribers, campaigns, scheduled] = await Promise.all([
+          listSubscribers(),
+          listCampaigns(),
+          listScheduledNewsletters(),
+        ]);
+        return jsonResponse({ subscribers, campaigns, scheduled });
       },
 
       POST: async ({ request }) => {
@@ -63,6 +85,25 @@ export const Route = createFileRoute("/api/admin/newsletter")({
               origin,
             });
             return jsonResponse({ success: true, message: `Email de test envoyé à ${parsed.data.testEmail}.` });
+          }
+
+          if (parsed.data.action === "schedule_campaign") {
+            const item = await scheduleNewsletter({
+              subject: parsed.data.subject,
+              html: parsed.data.html,
+              scheduledAt: parsed.data.scheduledAt,
+              recurrence: parsed.data.recurrence,
+            });
+            return jsonResponse({
+              success: true,
+              scheduled: item,
+              message: `Newsletter programmée pour le ${new Date(item.scheduled_at).toLocaleString("fr-FR")}.`,
+            });
+          }
+
+          if (parsed.data.action === "cancel_schedule") {
+            await cancelScheduledNewsletter(parsed.data.id);
+            return jsonResponse({ success: true, message: "Programmation annulée." });
           }
 
           const result = await sendNewsletterCampaign({

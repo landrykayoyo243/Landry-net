@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import type { Editor } from "@tiptap/react";
-import { Download, Eye, Mail, Send, Sparkles, Trash2, Users } from "lucide-react";
+import { CalendarClock, Download, Eye, Mail, Send, Sparkles, Trash2, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -52,6 +52,15 @@ interface Campaign {
   created_at: string;
 }
 
+interface ScheduledItem {
+  id: string;
+  subject: string;
+  scheduled_at: string;
+  recurrence: "once" | "weekly" | "monthly";
+  status: "scheduled" | "sent" | "cancelled";
+  last_sent_at?: string | null;
+}
+
 async function getAuthHeaders(): Promise<HeadersInit> {
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
@@ -66,6 +75,12 @@ function AdminNewsletterPage() {
   const [loading, setLoading] = useState(true);
   const [subscribers, setSubscribers] = useState<Subscriber[]>([]);
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
+  const [scheduledList, setScheduledList] = useState<ScheduledItem[]>([]);
+
+  // Programmation & automatisation
+  const [scheduleAt, setScheduleAt] = useState("");
+  const [recurrence, setRecurrence] = useState<"once" | "weekly" | "monthly">("once");
+  const [scheduling, setScheduling] = useState(false);
 
   // Éditeur de campagne
   const [aiTopic, setAiTopic] = useState("");
@@ -93,6 +108,7 @@ function AdminNewsletterPage() {
       if (!res.ok) throw new Error(json.error || "Erreur de chargement.");
       setSubscribers(json.subscribers ?? []);
       setCampaigns(json.campaigns ?? []);
+      setScheduledList(json.scheduled ?? []);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Erreur de chargement.");
     } finally {
@@ -126,6 +142,59 @@ function AdminNewsletterPage() {
   const handleOpenPreview = () => {
     setPreviewHtml(getCurrentHtml());
     setPreviewOpen(true);
+  };
+
+  const handleScheduleCampaign = async () => {
+    const html = getCurrentHtml();
+    if (!subject.trim() || !html.trim()) {
+      toast.error("Renseignez le sujet et le contenu avant de programmer.");
+      return;
+    }
+    if (!scheduleAt) {
+      toast.error("Choisissez la date et l'heure d'envoi.");
+      return;
+    }
+    try {
+      setScheduling(true);
+      const headers = await getAuthHeaders();
+      const res = await fetch("/api/admin/newsletter", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          action: "schedule_campaign",
+          subject,
+          html,
+          scheduledAt: new Date(scheduleAt).toISOString(),
+          recurrence,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Erreur de programmation.");
+      toast.success(json.message || "Newsletter programmée !");
+      setScheduleAt("");
+      await loadData();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erreur de programmation.");
+    } finally {
+      setScheduling(false);
+    }
+  };
+
+  const handleCancelSchedule = async (id: string) => {
+    try {
+      const headers = await getAuthHeaders();
+      const res = await fetch("/api/admin/newsletter", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ action: "cancel_schedule", id }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Impossible d'annuler.");
+      toast.success("Programmation annulée.");
+      await loadData();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erreur.");
+    }
   };
 
   const handleExportCsv = () => {
@@ -426,6 +495,42 @@ function AdminNewsletterPage() {
                   </Button>
                 </div>
               </div>
+
+              {/* Programmation & Automatisation */}
+              <div className="rounded-2xl border border-border/80 bg-muted/20 p-4 space-y-3">
+                <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
+                  <CalendarClock size={15} className="text-primary" />
+                  Programmer ou automatiser cet envoi
+                </div>
+                <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+                  <Input
+                    type="datetime-local"
+                    value={scheduleAt}
+                    onChange={(e) => setScheduleAt(e.target.value)}
+                    className="h-9 text-xs sm:max-w-[230px]"
+                  />
+                  <select
+                    value={recurrence}
+                    onChange={(e) => setRecurrence(e.target.value as "once" | "weekly" | "monthly")}
+                    className="h-9 rounded-md border border-input bg-background px-3 text-xs text-foreground"
+                  >
+                    <option value="once">Une seule fois</option>
+                    <option value="weekly">Chaque semaine (automatique)</option>
+                    <option value="monthly">Chaque mois (automatique)</option>
+                  </select>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={scheduling}
+                    onClick={() => void handleScheduleCampaign()}
+                    className="h-9 gap-1.5 shrink-0"
+                  >
+                    <CalendarClock size={14} />
+                    {scheduling ? "Programmation..." : "Programmer l'envoi"}
+                  </Button>
+                </div>
+              </div>
             </CardContent>
           </Card>
         </TabsContent>
@@ -506,6 +611,66 @@ function AdminNewsletterPage() {
                         <p className="text-muted-foreground">
                           Envoyée à {c.sent_count} abonné(s) · {new Date(c.created_at).toLocaleDateString("fr-FR")}
                         </p>
+                      </div>
+                    ))
+                  )}
+                </CardContent>
+              </Card>
+              <Card className="lg:col-span-2">
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2 text-base">
+                    <CalendarClock size={16} className="text-primary" />
+                    Envois programmés &amp; automatisations ({scheduledList.length})
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-2.5">
+                  {scheduledList.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">Aucune newsletter programmée pour le moment.</p>
+                  ) : (
+                    scheduledList.map((item) => (
+                      <div
+                        key={item.id}
+                        className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-3 text-xs"
+                      >
+                        <div className="min-w-0 space-y-0.5">
+                          <p className="font-semibold text-foreground">{item.subject}</p>
+                          <p className="text-muted-foreground">
+                            Prévu le {new Date(item.scheduled_at).toLocaleString("fr-FR")} ·{" "}
+                            {item.recurrence === "weekly"
+                              ? "Récurrence : Hebdomadaire"
+                              : item.recurrence === "monthly"
+                              ? "Récurrence : Mensuelle"
+                              : "Envoi unique"}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
+                              item.status === "scheduled"
+                                ? "bg-primary/10 text-primary"
+                                : item.status === "sent"
+                                ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                                : "bg-muted text-muted-foreground"
+                            }`}
+                          >
+                            {item.status === "scheduled"
+                              ? "Programmé"
+                              : item.status === "sent"
+                              ? "Envoyé"
+                              : "Annulé"}
+                          </span>
+                          {item.status === "scheduled" && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              className="h-7 text-xs text-destructive"
+                              onClick={() => void handleCancelSchedule(item.id)}
+                            >
+                              Annuler
+                            </Button>
+                          )}
+                        </div>
                       </div>
                     ))
                   )}

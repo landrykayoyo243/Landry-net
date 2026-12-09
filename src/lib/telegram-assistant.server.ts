@@ -1,8 +1,10 @@
+import nodemailer from "nodemailer";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { getSecret, saveSecret } from "./secrets.server";
 import { generateGeminiContent, parseGeminiJson } from "./gemini.server";
 import {
   answerTelegramCallback,
+  downloadTelegramFile,
   sendTelegramMessage,
   sendTelegramTyping,
   setTelegramCommands,
@@ -29,6 +31,8 @@ export interface TelegramUpdate {
     chat?: { id?: number | string };
     from?: { id?: number | string; first_name?: string; username?: string };
     text?: string;
+    voice?: { file_id?: string; mime_type?: string; duration?: number };
+    audio?: { file_id?: string; mime_type?: string; duration?: number };
   };
   callback_query?: {
     id: string;
@@ -65,6 +69,15 @@ type PendingAction =
       id: string;
       subject: string;
       html: string;
+    }
+  | {
+      kind: "email_reply";
+      id: string;
+      messageId: string;
+      recipientName: string;
+      recipientEmail: string;
+      subject: string;
+      replyText: string;
     };
 
 function escapeHtml(text: string): string {
@@ -315,7 +328,7 @@ async function handleMessages(chatId: string) {
     return;
   }
 
-  const rows = (data ?? []) as Array<{ name: string; email: string; message: string; status: string }>;
+  const rows = (data ?? []) as Array<{ id: string; name: string; email: string; message: string; status: string }>;
   if (rows.length === 0) {
     await sendTelegramMessage({ chatId, text: "📭 Aucun message reçu pour le moment." });
     return;
@@ -327,10 +340,18 @@ async function handleMessages(chatId: string) {
     return `${i + 1}. ${badge} <b>${escapeHtml(m.name)}</b> (${escapeHtml(m.email)})\n   <i>${escapeHtml(preview)}…</i>`;
   });
 
+  const replyButtons = rows.slice(0, 3).map((m) => [
+    {
+      text: `✉️ Répondre à ${m.name.split(" ")[0] || m.name}`,
+      callback_data: `reply_msg:${m.id}`,
+    },
+  ]);
+
   await sendTelegramMessage({
     chatId,
     text: `<b>📬 5 derniers messages / devis</b>\n\n${lines.join("\n\n")}`,
     parseMode: "HTML",
+    inlineKeyboard: replyButtons,
   });
 }
 
@@ -402,6 +423,28 @@ async function sendDraftPreview(chatId: string, action: PendingAction, headerNot
         [
           { text: "📝 Brouillon", callback_data: `exec:proj_draft:${action.id}` },
           { text: "🚀 Publier", callback_data: `exec:proj_pub:${action.id}` },
+          { text: "❌ Annuler", callback_data: `exec:cancel:${action.id}` },
+        ],
+      ],
+    );
+    return;
+  }
+
+  if (action.kind === "email_reply") {
+    await sendLongTelegramHtml(
+      chatId,
+      [
+        `${prefix}<b>✉️ Proposition de réponse à ${escapeHtml(action.recipientName)}</b>`,
+        `<b>Destinataire :</b> ${escapeHtml(action.recipientEmail)}`,
+        `<b>Objet :</b> ${escapeHtml(action.subject)}`,
+        "",
+        escapeHtml(action.replyText),
+        "",
+        "<i>💬 Vous pouvez me demander par message (ou vocal) de modifier, raccourcir ou ajuster cette réponse avant l'envoi.</i>",
+      ].join("\n"),
+      [
+        [
+          { text: "📨 Envoyer l'email", callback_data: `exec:email_send:${action.id}` },
           { text: "❌ Annuler", callback_data: `exec:cancel:${action.id}` },
         ],
       ],
@@ -535,6 +578,94 @@ async function handleDraftNewsletter(chatId: string, topic: string) {
   await sendDraftPreview(chatId, action);
 }
 
+async function sendClientReplyEmail(params: {
+  recipientName: string;
+  recipientEmail: string;
+  subject: string;
+  replyText: string;
+}) {
+  const host = process.env["SMTP_HOST"] || "smtp.gmail.com";
+  const port = Number(process.env["SMTP_PORT"] || 465);
+  const secure = process.env["SMTP_SECURE"] !== "false";
+  const user = process.env["SMTP_USER"];
+  const pass = process.env["SMTP_PASSWORD"];
+  const from = process.env["SMTP_FROM"] || user;
+  if (!user || !pass || !from) {
+    throw new Error("Configuration SMTP manquante sur le serveur.");
+  }
+
+  const transporter = nodemailer.createTransport({ host, port, secure, auth: { user, pass } });
+  const htmlBody = params.replyText
+    .split(/\n{2,}/)
+    .map((p) => `<p style="margin:0 0 14px 0;line-height:1.7;">${escapeHtml(p).replace(/\n/g, "<br/>")}</p>`)
+    .join("");
+
+  await transporter.sendMail({
+    from: `"Landry Net" <${from}>`,
+    to: params.recipientName ? `"${params.recipientName}" <${params.recipientEmail}>` : params.recipientEmail,
+    subject: params.subject,
+    text: `${params.replyText}\n\n—\nLandry Kayoyo · Landry Net\n${profile.email} · ${profile.phone}`,
+    html: `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;max-width:640px;margin:0 auto;padding:24px;color:#1e293b;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;">${htmlBody}<div style="margin-top:20px;padding-top:14px;border-top:1px solid #e2e8f0;font-size:13px;color:#475569;"><strong>Landry Kayoyo</strong> — Landry Net<br/>${escapeHtml(profile.email)} · ${escapeHtml(profile.phone)}</div></div>`,
+  });
+}
+
+async function handlePrepareEmailReply(chatId: string, messageId: string) {
+  await sendTelegramTyping(chatId);
+  const { data, error } = await (supabaseAdmin.from("contact_messages" as never) as ReturnType<typeof supabaseAdmin.from>)
+    .select("id, name, email, subject, message")
+    .eq("id", messageId)
+    .maybeSingle();
+
+  const row = data as { id: string; name: string; email: string; subject?: string | null; message: string } | null;
+  if (error || !row) {
+    await sendTelegramMessage({ chatId, text: "❌ Message introuvable dans la base." });
+    return;
+  }
+
+  const raw = await callGemini(
+    [
+      {
+        role: "user",
+        parts: [
+          {
+            text: `Un client vient de m'envoyer ce message via mon site Landry Net :
+Nom : ${row.name}
+Email : ${row.email}
+Objet : ${row.subject || "Demande de renseignement"}
+Contenu :
+${row.message}
+
+Rédige une réponse email chaleureuse, humaine, directe et professionnelle à la première personne (« je », « bonjour ... »), comme si c'était moi (Landry Kayoyo) qui répondais directement. Propose un échange ou un créneau si pertinent. N'utilise PAS de Markdown (** ou ###).
+Retourne STRICTEMENT un JSON valide :
+{
+  "subject": "Re: ...",
+  "replyText": "Bonjour ...\\n\\n..."
+}`,
+          },
+        ],
+      },
+    ],
+    "Tu es Landry Kayoyo (Landry Net). Tu rédiges des réponses email naturelles, humaines et concrètes à tes clients. Réponds uniquement en JSON valide.",
+    0.55,
+    "application/json",
+  );
+
+  const parsed = parseGeminiJson<{ subject?: string; replyText?: string }>(raw);
+  const id = String(Date.now());
+  const action: Extract<PendingAction, { kind: "email_reply" }> = {
+    kind: "email_reply",
+    id,
+    messageId: row.id,
+    recipientName: row.name,
+    recipientEmail: row.email,
+    subject: parsed.subject?.trim() || `Re: ${row.subject || "Votre demande — Landry Net"}`,
+    replyText: stripMarkdownForTelegram(parsed.replyText?.trim() || `Bonjour ${row.name},\n\nMerci pour votre message. Je reviens vers vous très vite pour en discuter.\n\nBien cordialement,\nLandry Kayoyo`),
+  };
+
+  await savePendingAction(chatId, action);
+  await sendDraftPreview(chatId, action);
+}
+
 async function handleCallback(update: NonNullable<TelegramUpdate["callback_query"]>) {
   const chatId = update.message?.chat?.id ? String(update.message.chat.id) : undefined;
   if (!(await isAuthorizedChat(chatId)) || !chatId) {
@@ -556,6 +687,15 @@ async function handleCallback(update: NonNullable<TelegramUpdate["callback_query
   if (data === "cmd:services") {
     await answerTelegramCallback(update.id);
     await handleServices(chatId);
+    return;
+  }
+
+  if (data.startsWith("reply_msg:")) {
+    const messageId = data.slice("reply_msg:".length).trim();
+    await answerTelegramCallback(update.id, "Préparation de la réponse...");
+    if (messageId) {
+      await handlePrepareEmailReply(chatId, messageId);
+    }
     return;
   }
 
@@ -667,6 +807,34 @@ async function handleCallback(update: NonNullable<TelegramUpdate["callback_query
       }
       return;
     }
+
+    if (op === "email_send" && pending.kind === "email_reply") {
+      try {
+        await sendClientReplyEmail({
+          recipientName: pending.recipientName,
+          recipientEmail: pending.recipientEmail,
+          subject: pending.subject,
+          replyText: pending.replyText,
+        });
+        await (supabaseAdmin.from("contact_messages" as never) as ReturnType<typeof supabaseAdmin.from>)
+          .update({ status: "replied" } as never)
+          .eq("id", pending.messageId);
+        await supabaseAdmin.from("app_settings").delete().eq("key", pendingKey);
+        await answerTelegramCallback(update.id, "Email envoyé !");
+        await sendTelegramMessage({
+          chatId,
+          parseMode: "HTML",
+          text: `📨 Réponse envoyée à <b>${escapeHtml(pending.recipientName)}</b> (${escapeHtml(pending.recipientEmail)}).`,
+        });
+      } catch (err) {
+        await answerTelegramCallback(update.id, "Erreur d'envoi.");
+        await sendTelegramMessage({
+          chatId,
+          text: `❌ ${err instanceof Error ? err.message : "Erreur d'envoi email."}`,
+        });
+      }
+      return;
+    }
   }
 
   await answerTelegramCallback(update.id);
@@ -680,11 +848,12 @@ export async function handleTelegramUpdate(update: TelegramUpdate): Promise<void
 
   const message = update.message;
   const chatId = message?.chat?.id ? String(message.chat.id) : undefined;
-  const text = message?.text?.trim();
-  if (!chatId || !text) return;
+  let text = message?.text?.trim();
+  const voiceFileId = message?.voice?.file_id || message?.audio?.file_id;
+  if (!chatId || (!text && !voiceFileId)) return;
 
   // Vérifier d'abord s'il s'agit d'un code d'appairage (/link LN-123456 ou LN-123456)
-  if (await tryCompletePairing(chatId, text)) {
+  if (text && (await tryCompletePairing(chatId, text))) {
     return;
   }
 
@@ -697,6 +866,37 @@ export async function handleTelegramUpdate(update: TelegramUpdate): Promise<void
   }
 
   try {
+    if (!text && voiceFileId) {
+      await sendTelegramTyping(chatId);
+      const audio = await downloadTelegramFile(voiceFileId);
+      const transcribed = await generateGeminiContent({
+        systemInstruction:
+          "Tu transcris fidèlement des notes vocales en français ou anglais. Retourne uniquement la transcription exacte de ce qui est dit, sans commentaire ni guillemets.",
+        contents: [
+          {
+            role: "user",
+            parts: [
+              { text: "Transcris cette note vocale exactement :" },
+              { inlineData: { mimeType: audio.mimeType, data: audio.base64 } },
+            ],
+          },
+        ],
+        temperature: 0.1,
+        maxOutputTokens: 1000,
+      });
+      text = stripMarkdownForTelegram(transcribed);
+      if (!text) {
+        await sendTelegramMessage({ chatId, text: "❌ Impossible de comprendre la note vocale." });
+        return;
+      }
+      await sendTelegramMessage({
+        chatId,
+        parseMode: "HTML",
+        text: `🎙️ <i>Note vocale comprise :</i> « ${escapeHtml(text)} »`,
+      });
+    }
+
+    if (!text) return;
     if (text === "/start" || text === "/aide" || text === "/help") {
       await sendMenu(chatId);
       return;
@@ -776,8 +976,9 @@ Si Landry demande de modifier, améliorer, corriger, reformuler, raccourcir, ral
 {
   "intent": "update_draft",
   "note": "Résumé court de la modification effectuée",
-  "subject": "...", // si newsletter
+  "subject": "...", // si newsletter ou email_reply
   "html": "...", // si newsletter (garde @user si pertinent)
+  "replyText": "...", // si email_reply (texte brut sans Markdown)
   "title": "...", // si blog ou project
   "category": "...", // si blog
   "seo_description": "...", // si blog
@@ -808,6 +1009,7 @@ Si Landry pose juste une autre question ou discute d'autre chose sans toucher au
         reply?: string;
         subject?: string;
         html?: string;
+        replyText?: string;
         title?: string;
         category?: string;
         seo_description?: string;
@@ -836,6 +1038,12 @@ Si Landry pose juste une autre question ou discute d'autre chose sans toucher au
             ...pending,
             subject: decision.subject?.trim() || pending.subject,
             html: decision.html?.trim() || pending.html,
+          };
+        } else if (pending.kind === "email_reply") {
+          updated = {
+            ...pending,
+            subject: decision.subject?.trim() || pending.subject,
+            replyText: stripMarkdownForTelegram(decision.replyText?.trim() || pending.replyText),
           };
         } else if (pending.kind === "blog") {
           const nextTitle = decision.title?.trim() || pending.title;

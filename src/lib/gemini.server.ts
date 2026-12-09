@@ -1,9 +1,9 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { getSecret } from "./secrets.server";
 
-export interface GeminiContentPart {
-  text: string;
-}
+export type GeminiContentPart =
+  | { text: string }
+  | { inlineData: { mimeType: string; data: string } };
 
 export interface GeminiMessage {
   role: "user" | "model";

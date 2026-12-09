@@ -128,6 +128,40 @@ export async function getTelegramUpdates(offset?: number): Promise<{
   });
 }
 
+export async function downloadTelegramFile(
+  fileId: string,
+): Promise<{ base64: string; mimeType: string }> {
+  const token = await getSecret("telegram_bot_token");
+  if (!token || !token.trim()) {
+    throw new Error("Jeton du bot Telegram non configuré.");
+  }
+
+  const fileMeta = await callTelegramApi<{ file_path?: string }>("getFile", { file_id: fileId });
+  const filePath = fileMeta.result?.file_path;
+  if (!fileMeta.ok || !filePath) {
+    throw new Error(fileMeta.description || "Impossible de récupérer le fichier Telegram.");
+  }
+
+  const fileUrl = `https://api.telegram.org/file/bot${token.trim()}/${filePath}`;
+  const res = await fetch(fileUrl);
+  if (!res.ok) {
+    throw new Error(`Erreur téléchargement fichier Telegram HTTP ${res.status}`);
+  }
+
+  const arrayBuffer = await res.arrayBuffer();
+  const base64 = Buffer.from(arrayBuffer).toString("base64");
+  const lower = filePath.toLowerCase();
+  const mimeType = lower.endsWith(".mp3")
+    ? "audio/mp3"
+    : lower.endsWith(".wav")
+    ? "audio/wav"
+    : lower.endsWith(".m4a")
+    ? "audio/mp4"
+    : "audio/ogg";
+
+  return { base64, mimeType };
+}
+
 export async function setTelegramWebhook(
   webhookUrl: string,
   secretToken?: string | null,
@@ -150,7 +184,10 @@ export async function getTelegramWebhookInfo(): Promise<{
 /**
  * Envoie une notification instantanée à Landry via Telegram.
  */
-export async function sendTelegramNotification(htmlMessage: string): Promise<TelegramSendResult> {
+export async function sendTelegramNotification(
+  htmlMessage: string,
+  inlineKeyboard?: TelegramInlineButton[][],
+): Promise<TelegramSendResult> {
   const chatId = await getSecret("telegram_chat_id");
   if (!chatId || !chatId.trim()) {
     return { ok: false, error: "Identifiant de conversation Telegram non configuré dans les secrets." };
@@ -160,6 +197,7 @@ export async function sendTelegramNotification(htmlMessage: string): Promise<Tel
     chatId: primaryChatId,
     text: htmlMessage,
     parseMode: "HTML",
+    ...(inlineKeyboard ? { inlineKeyboard } : {}),
   });
 }
 

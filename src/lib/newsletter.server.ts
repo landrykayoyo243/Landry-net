@@ -324,3 +324,112 @@ export async function sendNewsletterCampaign(params: {
 
   return { sentCount, campaign };
 }
+
+export type NewsletterRecurrence = "once" | "weekly" | "monthly";
+
+export interface ScheduledNewsletter {
+  id: string;
+  subject: string;
+  html: string;
+  scheduled_at: string;
+  recurrence: NewsletterRecurrence;
+  status: "scheduled" | "sent" | "cancelled";
+  created_at: string;
+  last_sent_at?: string | null;
+}
+
+const NEWSLETTER_SCHEDULED_KEY = "newsletter_scheduled";
+
+export async function listScheduledNewsletters(): Promise<ScheduledNewsletter[]> {
+  return readSettingList<ScheduledNewsletter>(NEWSLETTER_SCHEDULED_KEY);
+}
+
+export async function scheduleNewsletter(params: {
+  subject: string;
+  html: string;
+  scheduledAt: string;
+  recurrence: NewsletterRecurrence;
+}): Promise<ScheduledNewsletter> {
+  const date = new Date(params.scheduledAt);
+  if (Number.isNaN(date.getTime())) {
+    throw new Error("Date de programmation invalide.");
+  }
+
+  const item: ScheduledNewsletter = {
+    id: crypto.randomUUID(),
+    subject: params.subject.trim(),
+    html: params.html.trim(),
+    scheduled_at: date.toISOString(),
+    recurrence: params.recurrence,
+    status: "scheduled",
+    created_at: new Date().toISOString(),
+  };
+
+  const existing = await listScheduledNewsletters();
+  await writeSettingList(NEWSLETTER_SCHEDULED_KEY, [item, ...existing].slice(0, 50));
+  return item;
+}
+
+export async function cancelScheduledNewsletter(id: string): Promise<void> {
+  const list = await listScheduledNewsletters();
+  const updated = list.map((item) =>
+    item.id === id && item.status === "scheduled" ? { ...item, status: "cancelled" as const } : item,
+  );
+  await writeSettingList(NEWSLETTER_SCHEDULED_KEY, updated);
+}
+
+function advanceDate(isoDate: string, recurrence: NewsletterRecurrence): string {
+  const d = new Date(isoDate);
+  if (recurrence === "weekly") {
+    d.setDate(d.getDate() + 7);
+  } else if (recurrence === "monthly") {
+    d.setMonth(d.getMonth() + 1);
+  }
+  return d.toISOString();
+}
+
+export async function processDueScheduledNewsletters(origin?: string): Promise<{ processed: number; sentTotal: number }> {
+  const list = await listScheduledNewsletters();
+  const nowMs = Date.now();
+  let processed = 0;
+  let sentTotal = 0;
+  let changed = false;
+
+  const updated = [...list];
+  for (let i = 0; i < updated.length; i += 1) {
+    const item = updated[i]!;
+    if (item.status !== "scheduled") continue;
+    const dueMs = new Date(item.scheduled_at).getTime();
+    if (Number.isNaN(dueMs) || dueMs > nowMs) continue;
+
+    try {
+      const res = await sendNewsletterCampaign({
+        subject: item.subject,
+        html: item.html,
+        origin,
+      });
+      processed += 1;
+      sentTotal += res.sentCount;
+      changed = true;
+
+      const sentAt = new Date().toISOString();
+      if (item.recurrence === "once") {
+        updated[i] = { ...item, status: "sent", last_sent_at: sentAt };
+      } else {
+        updated[i] = {
+          ...item,
+          scheduled_at: advanceDate(item.scheduled_at, item.recurrence),
+          last_sent_at: sentAt,
+        };
+      }
+    } catch (err) {
+      console.error("[newsletter cron] Erreur envoi programmé:", item.id, err);
+    }
+  }
+
+  if (changed) {
+    await writeSettingList(NEWSLETTER_SCHEDULED_KEY, updated);
+  }
+
+  return { processed, sentTotal };
+}

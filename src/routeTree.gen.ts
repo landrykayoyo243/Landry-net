@@ -46,6 +46,7 @@ import { Route as ApiAdminAuditRouteImport } from './routes/api/admin/audit'
 import { Route as ApiAdminNewsletterRouteImport } from './routes/api/admin/newsletter'
 import { Route as ApiAdminSecretsRouteImport } from './routes/api/admin/secrets'
 import { Route as ApiAdminTelegramRouteImport } from './routes/api/admin/telegram'
+import { Route as ApiNewsletterCronRouteImport } from './routes/api/newsletter/cron'
 import { Route as ApiNewsletterSubscribeRouteImport } from './routes/api/newsletter/subscribe'
 import { Route as ApiNewsletterUnsubscribeRouteImport } from './routes/api/newsletter/unsubscribe'
 import { Route as ApiTelegramWebhookRouteImport } from './routes/api/telegram/webhook'
@@ -236,6 +237,11 @@ const ApiAdminTelegramRoute = ApiAdminTelegramRouteImport.update({
   path: '/api/admin/telegram',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiNewsletterCronRoute = ApiNewsletterCronRouteImport.update({
+  id: '/api/newsletter/cron',
+  path: '/api/newsletter/cron',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiNewsletterSubscribeRoute = ApiNewsletterSubscribeRouteImport.update({
   id: '/api/newsletter/subscribe',
   path: '/api/newsletter/subscribe',
@@ -295,6 +301,7 @@ export interface FileRoutesByFullPath {
   '/api/admin/newsletter': typeof ApiAdminNewsletterRoute
   '/api/admin/secrets': typeof ApiAdminSecretsRoute
   '/api/admin/telegram': typeof ApiAdminTelegramRoute
+  '/api/newsletter/cron': typeof ApiNewsletterCronRoute
   '/api/newsletter/subscribe': typeof ApiNewsletterSubscribeRoute
   '/api/newsletter/unsubscribe': typeof ApiNewsletterUnsubscribeRoute
   '/api/telegram/webhook': typeof ApiTelegramWebhookRoute
@@ -337,6 +344,7 @@ export interface FileRoutesByTo {
   '/api/admin/newsletter': typeof ApiAdminNewsletterRoute
   '/api/admin/secrets': typeof ApiAdminSecretsRoute
   '/api/admin/telegram': typeof ApiAdminTelegramRoute
+  '/api/newsletter/cron': typeof ApiNewsletterCronRoute
   '/api/newsletter/subscribe': typeof ApiNewsletterSubscribeRoute
   '/api/newsletter/unsubscribe': typeof ApiNewsletterUnsubscribeRoute
   '/api/telegram/webhook': typeof ApiTelegramWebhookRoute
@@ -381,6 +389,7 @@ export interface FileRoutesById {
   '/api/admin/newsletter': typeof ApiAdminNewsletterRoute
   '/api/admin/secrets': typeof ApiAdminSecretsRoute
   '/api/admin/telegram': typeof ApiAdminTelegramRoute
+  '/api/newsletter/cron': typeof ApiNewsletterCronRoute
   '/api/newsletter/subscribe': typeof ApiNewsletterSubscribeRoute
   '/api/newsletter/unsubscribe': typeof ApiNewsletterUnsubscribeRoute
   '/api/telegram/webhook': typeof ApiTelegramWebhookRoute
@@ -426,6 +435,7 @@ export interface FileRouteTypes {
     | '/api/admin/newsletter'
     | '/api/admin/secrets'
     | '/api/admin/telegram'
+    | '/api/newsletter/cron'
     | '/api/newsletter/subscribe'
     | '/api/newsletter/unsubscribe'
     | '/api/telegram/webhook'
@@ -468,6 +478,7 @@ export interface FileRouteTypes {
     | '/api/admin/newsletter'
     | '/api/admin/secrets'
     | '/api/admin/telegram'
+    | '/api/newsletter/cron'
     | '/api/newsletter/subscribe'
     | '/api/newsletter/unsubscribe'
     | '/api/telegram/webhook'
@@ -511,6 +522,7 @@ export interface FileRouteTypes {
     | '/api/admin/newsletter'
     | '/api/admin/secrets'
     | '/api/admin/telegram'
+    | '/api/newsletter/cron'
     | '/api/newsletter/subscribe'
     | '/api/newsletter/unsubscribe'
     | '/api/telegram/webhook'
@@ -543,6 +555,7 @@ export interface RootRouteChildren {
   ApiAdminNewsletterRoute: typeof ApiAdminNewsletterRoute
   ApiAdminSecretsRoute: typeof ApiAdminSecretsRoute
   ApiAdminTelegramRoute: typeof ApiAdminTelegramRoute
+  ApiNewsletterCronRoute: typeof ApiNewsletterCronRoute
   ApiNewsletterSubscribeRoute: typeof ApiNewsletterSubscribeRoute
   ApiNewsletterUnsubscribeRoute: typeof ApiNewsletterUnsubscribeRoute
   ApiTelegramWebhookRoute: typeof ApiTelegramWebhookRoute
@@ -810,6 +823,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAdminTelegramRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/newsletter/cron': {
+      id: '/api/newsletter/cron'
+      path: '/api/newsletter/cron'
+      fullPath: '/api/newsletter/cron'
+      preLoaderRoute: typeof ApiNewsletterCronRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/newsletter/subscribe': {
       id: '/api/newsletter/subscribe'
       path: '/api/newsletter/subscribe'
@@ -901,6 +921,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAdminNewsletterRoute: ApiAdminNewsletterRoute,
   ApiAdminSecretsRoute: ApiAdminSecretsRoute,
   ApiAdminTelegramRoute: ApiAdminTelegramRoute,
+  ApiNewsletterCronRoute: ApiNewsletterCronRoute,
   ApiNewsletterSubscribeRoute: ApiNewsletterSubscribeRoute,
   ApiNewsletterUnsubscribeRoute: ApiNewsletterUnsubscribeRoute,
   ApiTelegramWebhookRoute: ApiTelegramWebhookRoute,

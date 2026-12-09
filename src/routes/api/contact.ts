@@ -45,13 +45,17 @@ export const Route = createFileRoute("/api/contact")({
               .filter((line) => line !== null)
               .join("\n");
 
-            await supabase.from("contact_messages").insert({
-              name,
-              email,
-              subject,
-              message: formattedMessage,
-              status: "unread",
-            });
+            const { data: insertedMsg } = await supabase
+              .from("contact_messages")
+              .insert({
+                name,
+                email,
+                subject,
+                message: formattedMessage,
+                status: "unread",
+              })
+              .select("id")
+              .single();
 
             // Notification instantanée via Telegram
             try {
@@ -67,7 +71,10 @@ export const Route = createFileRoute("/api/contact")({
                 "<b>Message :</b>",
                 escapeHtml(message.slice(0, 1200)),
               ].filter(Boolean).join("\n");
-              void sendTelegramNotification(tgMsg);
+              const buttons = insertedMsg?.id
+                ? [[{ text: "✉️ Proposer une réponse", callback_data: `reply_msg:${insertedMsg.id}` }]]
+                : undefined;
+              void sendTelegramNotification(tgMsg, buttons);
             } catch {
               // Ne bloque pas la soumission si Telegram n'est pas joignable
             }
