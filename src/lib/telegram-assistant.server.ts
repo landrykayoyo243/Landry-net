@@ -10,7 +10,6 @@ import {
   setTelegramCommands,
 } from "./telegram.server";
 import {
-  deleteScheduledNewsletter,
   generateNewsletterWithAi,
   listScheduledNewsletters,
   listSubscribers,
@@ -89,7 +88,7 @@ type PendingAction =
       targetKind: "scheduled_newsletter" | "blog_post" | "project";
       targetId: string;
       targetLabel: string;
-      operation: "update" | "delete" | "publish" | "unpublish";
+      operation: "update" | "publish" | "unpublish";
       newSubject?: string;
       newTitle?: string;
       newScheduledAt?: string;
@@ -703,10 +702,6 @@ async function executeConfirmedChange(
   action: Extract<PendingAction, { kind: "confirm_change" }>,
 ): Promise<string> {
   if (action.targetKind === "scheduled_newsletter") {
-    if (action.operation === "delete") {
-      await deleteScheduledNewsletter(action.targetId);
-      return `🗑️ Newsletter programmée <b>${escapeHtml(action.targetLabel)}</b> supprimée.`;
-    }
     const updated = await updateScheduledNewsletter({
       id: action.targetId,
       subject: action.newSubject,
@@ -718,12 +713,6 @@ async function executeConfirmedChange(
 
   const table = action.targetKind === "blog_post" ? "blog_posts" : "projects";
   const label = action.targetKind === "blog_post" ? "Article" : "Réalisation";
-
-  if (action.operation === "delete") {
-    const { error } = await supabaseAdmin.from(table).delete().eq("id", action.targetId);
-    if (error) throw new Error(error.message);
-    return `🗑️ ${label} <b>${escapeHtml(action.targetLabel)}</b> supprimé.`;
-  }
 
   const patch: Record<string, unknown> = {};
   if (action.operation === "publish") {
@@ -1314,13 +1303,13 @@ Voici les éléments existants sur le site Landry Net :${scheduledSummary}${post
 
 Message de Landry : "${text}"
 
-Si Landry demande de modifier, reprogrammer, renommer, publier, dépublier (passer en brouillon) ou supprimer un élément existant ci-dessus (newsletter programmée, article de blog ou réalisation), identifie l'élément exact et retourne STRICTEMENT ce JSON pour lui demander confirmation :
+Si Landry demande de modifier, reprogrammer, renommer, publier ou dépublier (passer en brouillon) un élément existant ci-dessus (newsletter programmée, article de blog ou réalisation), identifie l'élément exact et retourne STRICTEMENT ce JSON pour lui demander confirmation (RÈGLE DE SÉCURITÉ : ne propose JAMAIS de suppression depuis Telegram ; si Landry demande de supprimer un élément existant, réponds en "chat" que la suppression se fait uniquement depuis l'interface admin web pour plus de sécurité) :
 {
   "intent": "confirm_existing_action",
   "targetKind": "scheduled_newsletter" | "blog_post" | "project",
   "targetId": "id exact de l'élément",
   "targetLabel": "titre ou sujet exact",
-  "operation": "update" | "delete" | "publish" | "unpublish",
+  "operation": "update" | "publish" | "unpublish",
   "newSubject": "...", // optionnel (pour scheduled_newsletter)
   "newTitle": "...", // optionnel (pour blog_post ou project)
   "newScheduledAt": "Date ISO 8601 avec +02:00", // optionnel (si changement d'heure/date)
@@ -1350,7 +1339,7 @@ Sinon, pour toute autre question ou discussion :
       targetKind?: "scheduled_newsletter" | "blog_post" | "project";
       targetId?: string;
       targetLabel?: string;
-      operation?: "update" | "delete" | "publish" | "unpublish";
+      operation?: "update" | "publish" | "unpublish";
       newSubject?: string;
       newTitle?: string;
       newScheduledAt?: string;

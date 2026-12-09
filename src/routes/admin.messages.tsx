@@ -285,44 +285,44 @@ export function AdminMessagesPage() {
 
       <Dialog open={!!selectedMessage} onOpenChange={(open) => !open && handleCloseModal()}>
         {selectedMessage && (
-          <DialogContent className="max-w-lg rounded-3xl border-border bg-card p-0 shadow-2xl overflow-hidden">
-            <DialogHeader className="px-6 pt-6 pb-4 border-b border-border">
-              <div className="flex items-start justify-between gap-4">
-                <div className="flex items-center gap-3">
-                  <div className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-primary/10 text-primary font-bold text-sm">
+          <DialogContent className="w-[calc(100vw-1.5rem)] max-w-lg max-h-[90dvh] flex flex-col rounded-3xl border-border bg-card p-0 shadow-2xl overflow-hidden">
+            <DialogHeader className="px-4 sm:px-6 pt-5 sm:pt-6 pb-4 border-b border-border shrink-0">
+              <div className="flex items-start justify-between gap-3 pr-6">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="grid h-10 w-10 sm:h-11 sm:w-11 shrink-0 place-items-center rounded-full bg-primary/10 text-primary font-bold text-sm">
                     {selectedMessage.name.slice(0, 2).toUpperCase()}
                   </div>
-                  <div>
-                    <DialogTitle className="text-lg font-bold tracking-tight text-foreground leading-tight">{selectedMessage.name}</DialogTitle>
-                    <p className="text-xs text-primary font-medium mt-0.5">{selectedMessage.email}</p>
+                  <div className="min-w-0">
+                    <DialogTitle className="text-base sm:text-lg font-bold tracking-tight text-foreground leading-tight truncate">{selectedMessage.name}</DialogTitle>
+                    <p className="text-xs text-primary font-medium mt-0.5 truncate">{selectedMessage.email}</p>
                   </div>
                 </div>
                 {selectedMessage.status === "replied" && (
                   <span className="rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 px-2.5 py-1 text-[11px] font-semibold flex items-center gap-1 shrink-0">
-                    <CheckCheck size={12} /> Repondu
+                    <CheckCheck size={12} /> Répondu
                   </span>
                 )}
               </div>
-              <p className="text-xs text-muted-foreground mt-2">Recu le {formatDate(selectedMessage.created_at)}</p>
+              <p className="text-xs text-muted-foreground mt-2">Reçu le {formatDate(selectedMessage.created_at)}</p>
             </DialogHeader>
 
             {/* Fil de conversation */}
-            <div className="px-6 py-4 space-y-3 max-h-72 overflow-y-auto">
+            <div className="px-4 sm:px-6 py-4 space-y-3 flex-1 min-h-0 overflow-y-auto">
               <div className="flex items-center justify-between mb-1">
                 <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Conversation</p>
               </div>
 
               {/* Message du visiteur */}
-              <div className="flex gap-2.5">
+              <div className="flex gap-2.5 min-w-0">
                 <div className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-secondary text-secondary-foreground text-[11px] font-bold">
                   {selectedMessage.name.slice(0, 2).toUpperCase()}
                 </div>
-                <div className="flex-1">
-                  <div className="flex items-center gap-2 mb-1">
+                <div className="flex-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mb-1">
                     <span className="text-xs font-semibold text-foreground">{selectedMessage.name}</span>
                     <span className="text-[10px] text-muted-foreground">{formatDate(selectedMessage.created_at)}</span>
                   </div>
-                  <div className="rounded-2xl rounded-tl-sm border border-border/80 bg-muted/40 px-4 py-3 text-sm text-foreground leading-relaxed whitespace-pre-wrap">
+                  <div className="rounded-2xl rounded-tl-sm border border-border/80 bg-muted/40 px-3.5 py-2.5 sm:px-4 sm:py-3 text-sm text-foreground leading-relaxed whitespace-pre-wrap break-words">
                     {selectedMessage.message}
                   </div>
                 </div>
@@ -330,16 +330,16 @@ export function AdminMessagesPage() {
 
               {/* Réponse envoyée (si existe) */}
               {selectedMessage.reply_notes && selectedMessage.replied_at && (
-                <div className="flex flex-row-reverse gap-2.5">
+                <div className="flex flex-row-reverse gap-2.5 min-w-0">
                   <div className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground text-[11px] font-bold">
                     LK
                   </div>
-                  <div className="flex-1">
-                    <div className="flex items-center justify-end gap-2 mb-1">
+                  <div className="flex-1 min-w-0">
+                    <div className="flex flex-wrap items-center justify-end gap-x-2 gap-y-0.5 mb-1">
                       <span className="text-[10px] text-muted-foreground">{formatDate(selectedMessage.replied_at)}</span>
                       <span className="text-xs font-semibold text-foreground">Vous</span>
                     </div>
-                    <div className="rounded-2xl rounded-tr-sm border border-primary/20 bg-primary/5 px-4 py-3 text-sm text-foreground leading-relaxed whitespace-pre-wrap">
+                    <div className="rounded-2xl rounded-tr-sm border border-primary/20 bg-primary/5 px-3.5 py-2.5 sm:px-4 sm:py-3 text-sm text-foreground leading-relaxed whitespace-pre-wrap break-words">
                       {selectedMessage.reply_notes}
                     </div>
                   </div>
@@ -348,7 +348,7 @@ export function AdminMessagesPage() {
             </div>
 
             {showReplyForm ? (
-              <div className="px-6 pb-6 space-y-3 border-t border-border pt-4">
+              <div className="px-4 sm:px-6 pb-5 sm:pb-6 space-y-3 border-t border-border pt-4 shrink-0">
                 <div className="flex items-center justify-between">
                   <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Votre réponse</p>
                   <button type="button" onClick={() => { setShowReplyForm(false); setReplyBody(""); }} className="text-muted-foreground hover:text-foreground transition-colors">
@@ -365,11 +365,11 @@ export function AdminMessagesPage() {
                 <textarea
                   value={replyBody}
                   onChange={(e) => setReplyBody(e.target.value)}
-                  rows={6}
+                  rows={5}
                   className="w-full rounded-xl border border-input bg-background px-3 py-2.5 text-sm text-foreground resize-none focus:outline-none focus:ring-2 focus:ring-primary/40"
                   autoFocus
                 />
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <Button type="button" variant="destructive" size="sm"
                     onClick={() => { if (confirm("Supprimer ce message ?")) deleteMutation.mutate(selectedMessage.id); }}
                     className="rounded-full gap-1.5 text-xs">
@@ -386,23 +386,23 @@ export function AdminMessagesPage() {
                 </div>
               </div>
             ) : (
-              <div className="px-6 pb-6 flex items-center justify-between gap-2 border-t border-border pt-4">
+              <div className="px-4 sm:px-6 pb-5 sm:pb-6 flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between border-t border-border pt-4 shrink-0">
                 <Button type="button" variant="destructive" size="sm"
                   onClick={() => { if (confirm("Supprimer ce message ?")) deleteMutation.mutate(selectedMessage.id); }}
-                  className="rounded-full gap-1.5 text-xs">
+                  className="rounded-full gap-1.5 text-xs w-full sm:w-auto">
                   <Trash2 size={13} /> Supprimer
                 </Button>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center justify-end gap-2">
                   {selectedMessage.status !== "replied" && (
                     <Button type="button" variant="outline" size="sm"
                       onClick={() => updateStatusMutation.mutate({ id: selectedMessage.id, status: "replied" })}
-                      className="rounded-full text-xs gap-1.5">
-                      <CheckCheck size={13} /> Marquer repondu
+                      className="rounded-full text-xs gap-1.5 flex-1 sm:flex-none">
+                      <CheckCheck size={13} /> Marquer répondu
                     </Button>
                   )}
                   <Button type="button" size="sm" onClick={openReplyForm}
-                    className="rounded-full bg-gradient-primary gap-1.5 text-xs text-primary-foreground shadow-sm">
-                    <Reply size={13} /> Repondre
+                    className="rounded-full bg-gradient-primary gap-1.5 text-xs text-primary-foreground shadow-sm flex-1 sm:flex-none">
+                    <Reply size={13} /> Répondre
                   </Button>
                 </div>
               </div>
