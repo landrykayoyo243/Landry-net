@@ -8,7 +8,7 @@ export type HomeSectionId =
   | "about"
   | "projects"
   | "testimonials"
-  | "brands"
+  | "process"
   | "faq"
   | "newsletter"
   | "contact";
@@ -29,7 +29,7 @@ export const DEFAULT_HOME_SECTIONS: HomeSectionConfig[] = [
   { id: "about", label: "À propos", description: "Présentation de Landry Net et de son approche.", enabled: true, sort_order: 4 },
   { id: "projects", label: "Réalisations", description: "Sélection des projets mis en avant.", enabled: true, sort_order: 5 },
   { id: "testimonials", label: "Témoignages clients", description: "Avis et retours d'expérience clients.", enabled: true, sort_order: 6 },
-  { id: "brands", label: "Organisations & Partenaires", description: "Bandeau des environnements d'intervention.", enabled: true, sort_order: 7 },
+  { id: "process", label: "Notre méthode (4 étapes)", description: "Présentation structurée du déroulement d'un projet.", enabled: true, sort_order: 7 },
   { id: "faq", label: "Questions fréquentes (FAQ)", description: "Réponses aux questions courantes avant prise de contact.", enabled: true, sort_order: 8 },
   { id: "newsletter", label: "Newsletter (bloc fixe)", description: "Formulaire d'inscription fixe (le pop-up flottant reste actif).", enabled: false, sort_order: 9 },
   { id: "contact", label: "Formulaire de contact", description: "Prise de contact et demande de devis.", enabled: true, sort_order: 10 },

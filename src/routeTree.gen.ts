@@ -26,7 +26,6 @@ import { Route as AdminCompteRouteImport } from './routes/admin.compte'
 import { Route as AdminJournalRouteImport } from './routes/admin.journal'
 import { Route as AdminMessagesRouteImport } from './routes/admin.messages'
 import { Route as AdminNewsletterRouteImport } from './routes/admin.newsletter'
-import { Route as AdminParametresRouteImport } from './routes/admin.parametres'
 import { Route as AdminServicesRouteImport } from './routes/admin.services'
 import { Route as AdminTelegramRouteImport } from './routes/admin.telegram'
 import { Route as AdminLoginRouteImport } from './routes/admin_.login'
@@ -135,11 +134,6 @@ const AdminMessagesRoute = AdminMessagesRouteImport.update({
 const AdminNewsletterRoute = AdminNewsletterRouteImport.update({
   id: '/newsletter',
   path: '/newsletter',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminParametresRoute = AdminParametresRouteImport.update({
-  id: '/parametres',
-  path: '/parametres',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminServicesRoute = AdminServicesRouteImport.update({
@@ -282,7 +276,6 @@ export interface FileRoutesByFullPath {
   '/admin/journal': typeof AdminJournalRoute
   '/admin/messages': typeof AdminMessagesRoute
   '/admin/newsletter': typeof AdminNewsletterRoute
-  '/admin/parametres': typeof AdminParametresRoute
   '/admin/services': typeof AdminServicesRoute
   '/admin/telegram': typeof AdminTelegramRoute
   '/admin/login': typeof AdminLoginRoute
@@ -325,7 +318,6 @@ export interface FileRoutesByTo {
   '/admin/journal': typeof AdminJournalRoute
   '/admin/messages': typeof AdminMessagesRoute
   '/admin/newsletter': typeof AdminNewsletterRoute
-  '/admin/parametres': typeof AdminParametresRoute
   '/admin/services': typeof AdminServicesRoute
   '/admin/telegram': typeof AdminTelegramRoute
   '/admin/login': typeof AdminLoginRoute
@@ -370,7 +362,6 @@ export interface FileRoutesById {
   '/admin/journal': typeof AdminJournalRoute
   '/admin/messages': typeof AdminMessagesRoute
   '/admin/newsletter': typeof AdminNewsletterRoute
-  '/admin/parametres': typeof AdminParametresRoute
   '/admin/services': typeof AdminServicesRoute
   '/admin/telegram': typeof AdminTelegramRoute
   '/admin_/login': typeof AdminLoginRoute
@@ -416,7 +407,6 @@ export interface FileRouteTypes {
     | '/admin/journal'
     | '/admin/messages'
     | '/admin/newsletter'
-    | '/admin/parametres'
     | '/admin/services'
     | '/admin/telegram'
     | '/admin/login'
@@ -459,7 +449,6 @@ export interface FileRouteTypes {
     | '/admin/journal'
     | '/admin/messages'
     | '/admin/newsletter'
-    | '/admin/parametres'
     | '/admin/services'
     | '/admin/telegram'
     | '/admin/login'
@@ -503,7 +492,6 @@ export interface FileRouteTypes {
     | '/admin/journal'
     | '/admin/messages'
     | '/admin/newsletter'
-    | '/admin/parametres'
     | '/admin/services'
     | '/admin/telegram'
     | '/admin_/login'
@@ -680,13 +668,6 @@ declare module '@tanstack/react-router' {
       path: '/newsletter'
       fullPath: '/admin/newsletter'
       preLoaderRoute: typeof AdminNewsletterRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/parametres': {
-      id: '/admin/parametres'
-      path: '/parametres'
-      fullPath: '/admin/parametres'
-      preLoaderRoute: typeof AdminParametresRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/services': {
@@ -866,7 +847,6 @@ interface AdminRouteChildren {
   AdminJournalRoute: typeof AdminJournalRoute
   AdminMessagesRoute: typeof AdminMessagesRoute
   AdminNewsletterRoute: typeof AdminNewsletterRoute
-  AdminParametresRoute: typeof AdminParametresRoute
   AdminServicesRoute: typeof AdminServicesRoute
   AdminTelegramRoute: typeof AdminTelegramRoute
   AdminIndexRoute: typeof AdminIndexRoute
@@ -884,7 +864,6 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminJournalRoute: AdminJournalRoute,
   AdminMessagesRoute: AdminMessagesRoute,
   AdminNewsletterRoute: AdminNewsletterRoute,
-  AdminParametresRoute: AdminParametresRoute,
   AdminServicesRoute: AdminServicesRoute,
   AdminTelegramRoute: AdminTelegramRoute,
   AdminIndexRoute: AdminIndexRoute,

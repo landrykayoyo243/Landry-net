@@ -8,7 +8,7 @@ import { ServicesSection } from "./ServicesSection";
 import { AboutSection } from "./AboutSection";
 import { ProjectsSection } from "./ProjectsSection";
 import { TestimonialsSection } from "./TestimonialsSection";
-import { BrandsSection } from "./BrandsSection";
+import { ProcessSection } from "./ProcessSection";
 import { FaqSection } from "./FaqSection";
 import { NewsletterSection } from "./NewsletterSection";
 import { ContactSection } from "./ContactSection";
@@ -22,7 +22,7 @@ const SECTION_REGISTRY: Record<HomeSectionId, ComponentType> = {
   about: AboutSection,
   projects: ProjectsSection,
   testimonials: TestimonialsSection,
-  brands: BrandsSection,
+  process: ProcessSection,
   faq: FaqSection,
   newsletter: NewsletterSection,
   contact: ContactSection,

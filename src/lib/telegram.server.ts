@@ -11,7 +11,21 @@ export interface TelegramInlineButton {
   callback_data: string;
 }
 
-async function callTelegramApi<T>(method: string, payload?: Record<string, unknown>): Promise<{ ok: boolean; result?: T; description?: string }> {
+export const BOT_COMMANDS = [
+  { command: "start", description: "Menu principal et raccourcis" },
+  { command: "stats", description: "Statistiques du site Landry Net" },
+  { command: "messages", description: "5 derniers messages et devis" },
+  { command: "services", description: "Liste des services du site" },
+  { command: "article", description: "Rédiger un article de blog avec l'IA" },
+  { command: "projet", description: "Rédiger une réalisation avec l'IA" },
+  { command: "newsletter", description: "Rédiger et envoyer une newsletter" },
+  { command: "aide", description: "Afficher l'aide complète" },
+] as const;
+
+async function callTelegramApi<T>(
+  method: string,
+  payload?: Record<string, unknown>,
+): Promise<{ ok: boolean; result?: T; description?: string }> {
   const token = await getSecret("telegram_bot_token");
   if (!token || !token.trim()) {
     return { ok: false, description: "Jeton du bot Telegram non configuré dans les secrets." };
@@ -83,7 +97,41 @@ export async function answerTelegramCallback(callbackQueryId: string, text?: str
   }).catch(() => {});
 }
 
-export async function setTelegramWebhook(webhookUrl: string, secretToken?: string | null): Promise<{ ok: boolean; description?: string }> {
+export async function setTelegramCommands(): Promise<{ ok: boolean; description?: string }> {
+  return callTelegramApi("setMyCommands", { commands: BOT_COMMANDS });
+}
+
+export async function getTelegramBotMe(): Promise<{
+  ok: boolean;
+  result?: { id: number; username?: string; first_name?: string };
+  description?: string;
+}> {
+  return callTelegramApi("getMe");
+}
+
+export async function getTelegramUpdates(offset?: number): Promise<{
+  ok: boolean;
+  result?: Array<{
+    update_id: number;
+    message?: {
+      chat?: { id?: number | string };
+      from?: { id?: number | string; first_name?: string; username?: string };
+      text?: string;
+    };
+  }>;
+  description?: string;
+}> {
+  return callTelegramApi("getUpdates", {
+    ...(offset !== undefined ? { offset } : {}),
+    limit: 20,
+    allowed_updates: ["message"],
+  });
+}
+
+export async function setTelegramWebhook(
+  webhookUrl: string,
+  secretToken?: string | null,
+): Promise<{ ok: boolean; description?: string }> {
   return callTelegramApi("setWebhook", {
     url: webhookUrl,
     ...(secretToken?.trim() ? { secret_token: secretToken.trim() } : {}),
@@ -101,7 +149,6 @@ export async function getTelegramWebhookInfo(): Promise<{
 
 /**
  * Envoie une notification instantanée à Landry via Telegram.
- * Utilise les identifiants chiffrés (telegram_bot_token et telegram_chat_id) du coffre-fort.
  */
 export async function sendTelegramNotification(htmlMessage: string): Promise<TelegramSendResult> {
   const chatId = await getSecret("telegram_chat_id");
@@ -120,7 +167,11 @@ export async function sendTelegramNotification(htmlMessage: string): Promise<Tel
  * Teste la configuration de la notification Telegram.
  */
 export async function testTelegramNotification(): Promise<TelegramSendResult> {
-  const timestamp = new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  const timestamp = new Date().toLocaleTimeString("fr-FR", {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });
   const message = [
     "<b>[Notification Landry Net]</b>",
     "",

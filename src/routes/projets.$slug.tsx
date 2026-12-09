@@ -17,9 +17,12 @@ import { getRelatedProjects } from "@/lib/project-similarity";
 
 export const Route = createFileRoute("/projets/$slug")({
   loader: async ({ params, context }) => {
-    const project = await context.queryClient.ensureQueryData(projectQuery(params.slug));
+    const cached = context.queryClient
+      .getQueryData(projectsQuery.queryKey)
+      ?.find((item) => item.slug === params.slug);
+    const project = cached ?? (await context.queryClient.ensureQueryData(projectQuery(params.slug)));
     if (!project) throw notFound();
-    await context.queryClient.prefetchQuery(projectsQuery);
+    void context.queryClient.prefetchQuery(projectsQuery);
     return project;
   },
   head: ({ loaderData, params }) => {

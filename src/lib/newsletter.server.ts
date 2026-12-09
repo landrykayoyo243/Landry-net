@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import nodemailer from "nodemailer";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { getSecret } from "./secrets.server";
+import { generateGeminiContent } from "./gemini.server";
 import { BLOG_SIGNATURE_HTML } from "@/components/LandrySignature";
 import { SITE_URL } from "./siteConfig";
 
@@ -119,53 +119,29 @@ export async function updateSubscriptionStatus(params: {
 }
 
 export async function generateNewsletterWithAi(topic: string): Promise<{ subject: string; html: string }> {
-  const apiKey = await getSecret("ai_api_key");
-  if (!apiKey || !apiKey.trim()) {
-    throw new Error("Clé API Gemini (ai_api_key) non configurée dans Telegram & Bot ou Paramètres.");
-  }
-
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey.trim())}`;
-  const res = await fetch(endpoint, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      systemInstruction: {
+  const raw = await generateGeminiContent({
+    systemInstruction:
+      "Tu es l'assistant éditorial de Landry Net (administration systèmes, réseaux, cybersécurité et développement web). Réponds uniquement en JSON valide sans balises markdown.",
+    contents: [
+      {
+        role: "user",
         parts: [
           {
-            text: "Tu es l'assistant éditorial de Landry Net (administration systèmes, réseaux, cybersécurité et développement web). Réponds uniquement en JSON valide sans balises markdown.",
-          },
-        ],
-      },
-      contents: [
-        {
-          role: "user",
-          parts: [
-            {
-              text: `Rédige une newsletter professionnelle, claire et utile en français sur le sujet : "${topic}".
+            text: `Rédige une newsletter professionnelle, claire et utile en français sur le sujet : "${topic}".
 N'ajoute PAS de signature à la fin (la signature Landry Net est ajoutée automatiquement).
 Retourne STRICTEMENT ce JSON :
 {
   "subject": "Objet accrocheur et professionnel (max 70 caractères)",
   "html": "<p>Introduction...</p><h2>Point clé</h2><p>...</p>"
 }`,
-            },
-          ],
-        },
-      ],
-      generationConfig: { temperature: 0.65, maxOutputTokens: 1600 },
-    }),
+          },
+        ],
+      },
+    ],
+    temperature: 0.65,
+    maxOutputTokens: 1600,
   });
 
-  const data = (await res.json().catch(() => ({}))) as {
-    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-    error?: { message?: string };
-  };
-
-  if (!res.ok) {
-    throw new Error(data.error?.message || `Erreur Gemini HTTP ${res.status}`);
-  }
-
-  const raw = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() ?? "";
   const cleaned = raw.replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
   const parsed = JSON.parse(cleaned) as { subject?: string; html?: string };
   if (!parsed.subject || !parsed.html) {

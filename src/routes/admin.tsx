@@ -1,7 +1,7 @@
 import { createFileRoute, Link, Outlet, redirect, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { BookOpen, Bot, FolderKanban, KeyRound, Layers, LayoutDashboard, LogOut, Mail, Menu, MessageSquare, PanelLeftClose, PanelLeftOpen, ShieldCheck, UserCog, Wrench } from "lucide-react";
+import { BookOpen, Bot, FolderKanban, Layers, LayoutDashboard, LogOut, Mail, Menu, MessageSquare, PanelLeftClose, PanelLeftOpen, ShieldCheck, UserCog, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Toaster } from "@/components/ui/sonner";
@@ -34,7 +34,6 @@ const links = [
   { to: "/admin/blog", label: "Blog", icon: BookOpen },
   { to: "/admin/newsletter", label: "Newsletter", icon: Mail },
   { to: "/admin/telegram", label: "Telegram & Bot", icon: Bot },
-  { to: "/admin/parametres", label: "Secrets & Sécurité", icon: KeyRound },
   { to: "/admin/journal", label: "Journal d'audit", icon: ShieldCheck },
   { to: "/admin/compte", label: "Mon compte", icon: UserCog },
 ] as const;

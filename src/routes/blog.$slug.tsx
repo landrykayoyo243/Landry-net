@@ -59,9 +59,12 @@ function BlogError({ error }: ErrorComponentProps) {
 
 export const Route = createFileRoute("/blog/$slug")({
   loader: async ({ params, context }) => {
-    const post = await context.queryClient.ensureQueryData(blogPostQuery(params.slug));
+    const cached = context.queryClient
+      .getQueryData(blogPostsQuery.queryKey)
+      ?.find((item) => item.slug === params.slug);
+    const post = cached ?? (await context.queryClient.ensureQueryData(blogPostQuery(params.slug)));
     if (!post) throw notFound();
-    await context.queryClient.prefetchQuery(blogPostsQuery);
+    void context.queryClient.prefetchQuery(blogPostsQuery);
     return post;
   },
   head: ({ loaderData, params }) => {
