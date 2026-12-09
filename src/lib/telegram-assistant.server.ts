@@ -71,6 +71,80 @@ function escapeHtml(text: string): string {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
+function htmlToTelegramPreview(html: string): string {
+  const placeholders: Array<{ token: string; tag: string }> = [];
+  let text = html
+    .replace(/<h[1-6][^>]*>(.*?)<\/h[1-6]>/gis, "\n\n<b>$1</b>\n")
+    .replace(/<li[^>]*>(.*?)<\/li>/gis, "\n• $1")
+    .replace(/<\/(?:p|div|ul|ol|blockquote)>/gis, "\n\n")
+    .replace(/<br\s*\/?>/gis, "\n")
+    .replace(/<(?:strong|b)[^>]*>(.*?)<\/(?:strong|b)>/gis, "<b>$1</b>")
+    .replace(/<(?:em|i)[^>]*>(.*?)<\/(?:em|i)>/gis, "<i>$1</i>")
+    .replace(/<(?!\/?(?:b|i)\b)[^>]+>/gi, "");
+
+  text = text
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">");
+
+  // Protéger <b>, </b>, <i>, </i> avant escapeHtml
+  text = text.replace(/<\/?(?:b|i)>/gi, (match) => {
+    const token = `__TG_TAG_${placeholders.length}__`;
+    placeholders.push({ token, tag: match.toLowerCase() });
+    return token;
+  });
+
+  text = escapeHtml(text);
+  for (const item of placeholders) {
+    text = text.replace(item.token, item.tag);
+  }
+
+  return text.replace(/\n{3,}/g, "\n\n").trim();
+}
+
+async function sendLongTelegramHtml(
+  chatId: string,
+  htmlText: string,
+  inlineKeyboard?: Array<Array<{ text: string; callback_data: string }>>,
+) {
+  const maxLen = 3850;
+  const normalized = htmlText.trim();
+  if (normalized.length <= maxLen) {
+    await sendTelegramMessage({
+      chatId,
+      parseMode: "HTML",
+      text: normalized,
+      ...(inlineKeyboard ? { inlineKeyboard } : {}),
+    });
+    return;
+  }
+
+  const chunks: string[] = [];
+  let remaining = normalized;
+  while (remaining.length > maxLen) {
+    let splitAt = remaining.lastIndexOf("\n\n", maxLen);
+    if (splitAt < maxLen * 0.4) splitAt = remaining.lastIndexOf("\n", maxLen);
+    if (splitAt < maxLen * 0.4) splitAt = remaining.lastIndexOf(" ", maxLen);
+    if (splitAt < 1) splitAt = maxLen;
+    chunks.push(remaining.slice(0, splitAt).trim());
+    remaining = remaining.slice(splitAt).trim();
+  }
+  if (remaining) chunks.push(remaining);
+
+  for (let i = 0; i < chunks.length; i += 1) {
+    const isLast = i === chunks.length - 1;
+    await sendTelegramMessage({
+      chatId,
+      parseMode: "HTML",
+      text: chunks[i]!,
+      ...(isLast && inlineKeyboard ? { inlineKeyboard } : {}),
+    });
+  }
+}
+
 function slugify(input: string): string {
   return input
     .toLowerCase()
@@ -281,6 +355,83 @@ async function savePendingAction(chatId: string, action: PendingAction) {
     .upsert({ key: `tg_pending_action_${chatId}`, value: action as never }, { onConflict: "key" });
 }
 
+async function sendDraftPreview(chatId: string, action: PendingAction, headerNote?: string) {
+  const prefix = headerNote ? `✏️ <i>${escapeHtml(headerNote)}</i>\n\n` : "";
+
+  if (action.kind === "blog") {
+    const fullBody = htmlToTelegramPreview(action.htmlContent);
+    await sendLongTelegramHtml(
+      chatId,
+      [
+        `${prefix}<b>📝 Article de blog prêt</b>`,
+        `<b>Titre :</b> ${escapeHtml(action.title)}`,
+        `<b>Catégorie :</b> ${escapeHtml(action.category)} · ${action.reading_time} min`,
+        `<b>Résumé SEO :</b> ${escapeHtml(action.seo_description)}`,
+        "",
+        fullBody,
+        "",
+        "<i>💬 Vous pouvez me demander par message de modifier, corriger, raccourcir ou supprimer une partie avant de publier.</i>",
+      ].join("\n"),
+      [
+        [
+          { text: "📝 Brouillon", callback_data: `exec:blog_draft:${action.id}` },
+          { text: "🚀 Publier", callback_data: `exec:blog_pub:${action.id}` },
+          { text: "❌ Annuler", callback_data: `exec:cancel:${action.id}` },
+        ],
+      ],
+    );
+    return;
+  }
+
+  if (action.kind === "project") {
+    const fullBody = htmlToTelegramPreview(action.htmlContent);
+    await sendLongTelegramHtml(
+      chatId,
+      [
+        `${prefix}<b>💼 Étude de cas / Réalisation prête</b>`,
+        `<b>Titre :</b> ${escapeHtml(action.title)}`,
+        `<b>Domaine :</b> ${escapeHtml(action.tag)}`,
+        `<b>Stack :</b> ${escapeHtml(action.technologies.join(", ") || "—")}`,
+        `<b>Résumé :</b> ${escapeHtml(action.summary)}`,
+        "",
+        fullBody,
+        "",
+        "<i>💬 Vous pouvez me demander par message de modifier, corriger, raccourcir ou supprimer une partie avant de publier.</i>",
+      ].join("\n"),
+      [
+        [
+          { text: "📝 Brouillon", callback_data: `exec:proj_draft:${action.id}` },
+          { text: "🚀 Publier", callback_data: `exec:proj_pub:${action.id}` },
+          { text: "❌ Annuler", callback_data: `exec:cancel:${action.id}` },
+        ],
+      ],
+    );
+    return;
+  }
+
+  const subscribers = (await listSubscribers().catch(() => [])).filter((s) => s.status === "active");
+  const fullBody = htmlToTelegramPreview(action.html);
+  await sendLongTelegramHtml(
+    chatId,
+    [
+      `${prefix}<b>📧 Newsletter prête (avec signature Landry Net)</b>`,
+      `<b>Sujet :</b> ${escapeHtml(action.subject)}`,
+      `<b>Destinataires actifs :</b> ${subscribers.length} abonné(s)`,
+      "",
+      fullBody,
+      "",
+      "<i>💬 Vous pouvez me demander par message de modifier, corriger, raccourcir ou supprimer une partie avant d'envoyer.</i>",
+    ].join("\n"),
+    [
+      [
+        { text: "🧪 Tester sur mon email", callback_data: `exec:nl_test:${action.id}` },
+        { text: `🚀 Envoyer (${subscribers.length})`, callback_data: `exec:nl_send:${action.id}` },
+      ],
+      [{ text: "❌ Annuler", callback_data: `exec:cancel:${action.id}` }],
+    ],
+  );
+}
+
 async function handleDraftArticle(chatId: string, topic: string) {
   await sendTelegramTyping(chatId);
   const raw = await callGemini(
@@ -302,7 +453,7 @@ Retourne STRICTEMENT un JSON valide (sans markdown) avec :
         ],
       },
     ],
-    "Tu es le rédacteur en chef technique de Landry Net. Ton style est clair, expert, structuré et orienté terrain. Réponds uniquement en JSON valide.",
+    "Tu es Landry Kayoyo (fondateur de Landry Net, expert systèmes, réseaux, cybersécurité et développement web). Écris à la première personne (« je ») avec un ton naturel, humain et concret, sans clichés d'IA. Réponds uniquement en JSON valide.",
     0.6,
     "application/json",
   );
@@ -321,27 +472,7 @@ Retourne STRICTEMENT un JSON valide (sans markdown) avec :
   };
 
   await savePendingAction(chatId, action);
-
-  await sendTelegramMessage({
-    chatId,
-    parseMode: "HTML",
-    text: [
-      "<b>📝 Article de blog rédigé</b>",
-      "",
-      `<b>Titre :</b> ${escapeHtml(action.title)}`,
-      `<b>Catégorie :</b> ${escapeHtml(action.category)} · ${action.reading_time} min`,
-      `<b>Résumé SEO :</b> ${escapeHtml(action.seo_description)}`,
-      "",
-      "Que souhaitez-vous faire ?",
-    ].join("\n"),
-    inlineKeyboard: [
-      [
-        { text: "📝 Brouillon", callback_data: `exec:blog_draft:${id}` },
-        { text: "🚀 Publier", callback_data: `exec:blog_pub:${id}` },
-        { text: "❌ Annuler", callback_data: `exec:cancel:${id}` },
-      ],
-    ],
-  });
+  await sendDraftPreview(chatId, action);
 }
 
 async function handleDraftProject(chatId: string, topic: string) {
@@ -366,7 +497,7 @@ Retourne STRICTEMENT un JSON valide (sans markdown) avec :
         ],
       },
     ],
-    "Tu es le directeur technique de Landry Net. Rédige des études de cas précises, professionnelles et concrètes. Réponds uniquement en JSON valide.",
+    "Tu es Landry Kayoyo (fondateur de Landry Net). Rédige cette étude de cas à la première personne (« je », « nous ») avec des mots simples, concrets et naturels, sans tournures robotiques d'IA. Réponds uniquement en JSON valide.",
     0.6,
     "application/json",
   );
@@ -386,28 +517,7 @@ Retourne STRICTEMENT un JSON valide (sans markdown) avec :
   };
 
   await savePendingAction(chatId, action);
-
-  await sendTelegramMessage({
-    chatId,
-    parseMode: "HTML",
-    text: [
-      "<b>🏗️ Réalisation / Étude de cas rédigée</b>",
-      "",
-      `<b>Titre :</b> ${escapeHtml(action.title)}`,
-      `<b>Catégorie :</b> ${escapeHtml(action.tag)}`,
-      `<b>Stack :</b> ${escapeHtml(action.technologies.join(", ") || "—")}`,
-      `<b>Résumé :</b> ${escapeHtml(action.summary)}`,
-      "",
-      "Que souhaitez-vous faire ?",
-    ].join("\n"),
-    inlineKeyboard: [
-      [
-        { text: "📝 Brouillon", callback_data: `exec:proj_draft:${id}` },
-        { text: "🚀 Publier", callback_data: `exec:proj_pub:${id}` },
-        { text: "❌ Annuler", callback_data: `exec:cancel:${id}` },
-      ],
-    ],
-  });
+  await sendDraftPreview(chatId, action);
 }
 
 async function handleDraftNewsletter(chatId: string, topic: string) {
@@ -422,28 +532,7 @@ async function handleDraftNewsletter(chatId: string, topic: string) {
   };
 
   await savePendingAction(chatId, action);
-
-  const plainPreview = generated.html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 350);
-  const subscribers = (await listSubscribers().catch(() => [])).filter((s) => s.status === "active");
-
-  await sendTelegramMessage({
-    chatId,
-    parseMode: "HTML",
-    text: [
-      "<b>📧 Newsletter prête (avec signature Landry Net)</b>",
-      "",
-      `<b>Sujet :</b> ${escapeHtml(action.subject)}`,
-      `<b>Aperçu :</b> ${escapeHtml(plainPreview)}…`,
-      `<b>Destinataires actifs :</b> ${subscribers.length} abonné(s)`,
-    ].join("\n"),
-    inlineKeyboard: [
-      [
-        { text: "🧪 Tester sur mon email", callback_data: `exec:nl_test:${id}` },
-        { text: `🚀 Envoyer (${subscribers.length})`, callback_data: `exec:nl_send:${id}` },
-      ],
-      [{ text: "❌ Annuler", callback_data: `exec:cancel:${id}` }],
-    ],
-  });
+  await sendDraftPreview(chatId, action);
 }
 
 async function handleCallback(update: NonNullable<TelegramUpdate["callback_query"]>) {
@@ -655,18 +744,143 @@ export async function handleTelegramUpdate(update: TelegramUpdate): Promise<void
       return;
     }
 
-    // Conversation libre avec mémoire récente (6 derniers messages)
+    // Conversation libre avec mémoire étendue (20 derniers messages) + retouche interactive du brouillon actif
     await sendTelegramTyping(chatId);
     const historyKey = `tg_history_${chatId}`;
-    const { data: histSetting } = await supabaseAdmin
-      .from("app_settings")
-      .select("value")
-      .eq("key", historyKey)
-      .maybeSingle();
+    const pendingKey = `tg_pending_action_${chatId}`;
+    const [{ data: histSetting }, { data: pendingSetting }] = await Promise.all([
+      supabaseAdmin.from("app_settings").select("value").eq("key", historyKey).maybeSingle(),
+      supabaseAdmin.from("app_settings").select("value").eq("key", pendingKey).maybeSingle(),
+    ]);
 
     const history = Array.isArray(histSetting?.value)
-      ? (histSetting.value as Array<{ role: "user" | "model"; text: string }>).slice(-6)
+      ? (histSetting.value as Array<{ role: "user" | "model"; text: string }>).slice(-20)
       : [];
+    const pending = pendingSetting?.value as PendingAction | undefined;
+
+    if (pending) {
+      const draftJson = JSON.stringify(pending);
+      const rawIntent = await callGemini(
+        [
+          ...history.map((h) => ({ role: h.role, parts: [{ text: h.text }] })),
+          {
+            role: "user" as const,
+            parts: [
+              {
+                text: `Brouillon actuellement en attente (${pending.kind}) :
+${draftJson}
+
+Message de Landry : "${text}"
+
+Si Landry demande de modifier, améliorer, corriger, reformuler, raccourcir, rallonger ou supprimer une partie de ce brouillon, mets à jour le brouillon avec un style humain, naturel et direct (à la première personne « je », sans clichés d'IA), et réponds STRICTEMENT en JSON :
+{
+  "intent": "update_draft",
+  "note": "Résumé court de la modification effectuée",
+  "subject": "...", // si newsletter
+  "html": "...", // si newsletter (garde @user si pertinent)
+  "title": "...", // si blog ou project
+  "category": "...", // si blog
+  "seo_description": "...", // si blog
+  "tag": "...", // si project
+  "intro": "...", // si project
+  "summary": "...", // si project
+  "technologies": ["..."], // si project
+  "htmlContent": "..." // si blog ou project
+}
+
+Si Landry demande d'annuler ou supprimer tout le brouillon en cours :
+{ "intent": "delete_draft", "reply": "Confirmation courte sans Markdown" }
+
+Si Landry pose juste une autre question ou discute d'autre chose sans toucher au brouillon :
+{ "intent": "chat", "reply": "Réponse directe, naturelle, sans aucun ** ni ### ni ---" }`,
+              },
+            ],
+          },
+        ],
+        "Tu es l'assistant personnel de Landry Kayoyo (Landry Net). Tu mémorises la conversation, tu écris comme un humain avec les mots simples et professionnels de Landry, sans jamais utiliser de syntaxe Markdown (** ou ###). Réponds uniquement en JSON valide.",
+        0.55,
+        "application/json",
+      );
+
+      const decision = parseGeminiJson<{
+        intent?: "update_draft" | "delete_draft" | "chat";
+        note?: string;
+        reply?: string;
+        subject?: string;
+        html?: string;
+        title?: string;
+        category?: string;
+        seo_description?: string;
+        tag?: string;
+        intro?: string;
+        summary?: string;
+        technologies?: string[];
+        htmlContent?: string;
+      }>(rawIntent);
+
+      if (decision.intent === "delete_draft") {
+        await supabaseAdmin.from("app_settings").delete().eq("key", pendingKey);
+        const reply = stripMarkdownForTelegram(decision.reply || "Brouillon supprimé.");
+        const nextHistory = [...history, { role: "user" as const, text }, { role: "model" as const, text: reply }].slice(-20);
+        await supabaseAdmin
+          .from("app_settings")
+          .upsert({ key: historyKey, value: nextHistory as never }, { onConflict: "key" });
+        await sendTelegramMessage({ chatId, text: reply });
+        return;
+      }
+
+      if (decision.intent === "update_draft") {
+        let updated: PendingAction = pending;
+        if (pending.kind === "newsletter") {
+          updated = {
+            ...pending,
+            subject: decision.subject?.trim() || pending.subject,
+            html: decision.html?.trim() || pending.html,
+          };
+        } else if (pending.kind === "blog") {
+          const nextTitle = decision.title?.trim() || pending.title;
+          updated = {
+            ...pending,
+            title: nextTitle,
+            slug: `${slugify(nextTitle)}-${pending.id.slice(-4)}`,
+            category: decision.category?.trim() || pending.category,
+            seo_description: decision.seo_description?.trim() || pending.seo_description,
+            htmlContent: decision.htmlContent?.trim() || pending.htmlContent,
+          };
+        } else {
+          const nextTitle = decision.title?.trim() || pending.title;
+          updated = {
+            ...pending,
+            title: nextTitle,
+            slug: `${slugify(nextTitle)}-${pending.id.slice(-4)}`,
+            tag: decision.tag?.trim() || pending.tag,
+            intro: decision.intro?.trim() || pending.intro,
+            summary: decision.summary?.trim() || pending.summary,
+            technologies: Array.isArray(decision.technologies) ? decision.technologies : pending.technologies,
+            htmlContent: decision.htmlContent?.trim() || pending.htmlContent,
+          };
+        }
+
+        await savePendingAction(chatId, updated);
+        const note = decision.note?.trim() || "Brouillon mis à jour selon votre demande.";
+        const nextHistory = [...history, { role: "user" as const, text }, { role: "model" as const, text: note }].slice(-20);
+        await supabaseAdmin
+          .from("app_settings")
+          .upsert({ key: historyKey, value: nextHistory as never }, { onConflict: "key" });
+        await sendDraftPreview(chatId, updated, note);
+        return;
+      }
+
+      if (decision.reply) {
+        const reply = stripMarkdownForTelegram(decision.reply);
+        const nextHistory = [...history, { role: "user" as const, text }, { role: "model" as const, text: reply }].slice(-20);
+        await supabaseAdmin
+          .from("app_settings")
+          .upsert({ key: historyKey, value: nextHistory as never }, { onConflict: "key" });
+        await sendLongTelegramHtml(chatId, escapeHtml(reply));
+        return;
+      }
+    }
 
     const contents = [
       ...history.map((h) => ({ role: h.role, parts: [{ text: h.text }] })),
@@ -675,16 +889,16 @@ export async function handleTelegramUpdate(update: TelegramUpdate): Promise<void
 
     const rawReply = await callGemini(
       contents,
-      "Tu es l'assistant privé et rédacteur expert de Landry Net (administration systèmes, réseaux, cybersécurité et développement web à Lubumbashi). Réponds de façon claire, structurée, concise et directement exploitable en français. RÈGLE STRICTE : n'utilise JAMAIS de syntaxe Markdown (pas de **, pas de ***, pas de ---, pas de ###, pas de backticks). Écris en texte brut lisible avec des sauts de ligne, des emojis sobres et des puces simples (•).",
+      "Tu es l'assistant personnel de Landry Kayoyo (Landry Net, administration systèmes, réseaux, cybersécurité et développement web à Lubumbashi). Tu te souviens de toute la discussion en cours. Rédige avec un ton naturel, humain et concret à la première personne (« je », « mon équipe »), jamais comme un robot ni avec des formules toutes faites d'IA. RÈGLE STRICTE : n'utilise JAMAIS de syntaxe Markdown (pas de **, pas de ***, pas de ---, pas de ###, pas de backticks). Écris en texte brut lisible avec des sauts de ligne, des emojis sobres et des puces simples (•).",
     );
     const reply = stripMarkdownForTelegram(rawReply);
 
-    const nextHistory = [...history, { role: "user" as const, text }, { role: "model" as const, text: reply }].slice(-6);
+    const nextHistory = [...history, { role: "user" as const, text }, { role: "model" as const, text: reply }].slice(-20);
     await supabaseAdmin
       .from("app_settings")
       .upsert({ key: historyKey, value: nextHistory as never }, { onConflict: "key" });
 
-    await sendTelegramMessage({ chatId, text: reply.slice(0, 4000) });
+    await sendLongTelegramHtml(chatId, escapeHtml(reply));
   } catch (err) {
     console.error("[telegram-assistant error]", err);
     await sendTelegramMessage({

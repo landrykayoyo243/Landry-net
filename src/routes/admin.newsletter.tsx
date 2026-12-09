@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import type { Editor } from "@tiptap/react";
-import { Github, Linkedin, Mail, Send, Sparkles, Trash2, Users, Youtube } from "lucide-react";
+import { Mail, Send, Sparkles, Trash2, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -313,15 +313,17 @@ function AdminNewsletterPage() {
                 />
                 <div className="border-t border-border/60 bg-muted/20 px-5 py-3 space-y-2">
                   <p className="text-[11px] font-medium text-muted-foreground">
-                    Signature &amp; petit footer réseaux ajoutés automatiquement à la fin de chaque message :
+                    Signature &amp; liens du footer ajoutés automatiquement à la fin de chaque message :
                   </p>
                   <LandrySignature size="sm" className="py-1" />
-                  <div className="flex items-center justify-center gap-2 pt-1 text-muted-foreground">
-                    <span className="grid h-7 w-7 place-items-center rounded-full border border-border bg-card"><Linkedin size={13} /></span>
-                    <span className="grid h-7 w-7 place-items-center rounded-full border border-border bg-card"><Github size={13} /></span>
-                    <span className="grid h-7 w-7 place-items-center rounded-full border border-border bg-card"><Youtube size={13} /></span>
-                    <span className="grid h-7 w-7 place-items-center rounded-full border border-border bg-card text-[11px] font-bold">f</span>
-                    <span className="grid h-7 w-7 place-items-center rounded-full border border-border bg-card text-[10px] font-bold">𝕏</span>
+                  <div className="flex flex-wrap items-center justify-center gap-2 pt-1 text-xs font-semibold text-primary">
+                    <span>LinkedIn</span>
+                    <span className="text-border">•</span>
+                    <span>Facebook</span>
+                    <span className="text-border">•</span>
+                    <span>YouTube</span>
+                    <span className="text-border">•</span>
+                    <span>Site web</span>
                   </div>
                 </div>
               </div>
