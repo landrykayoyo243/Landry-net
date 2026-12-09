@@ -3,6 +3,7 @@ import { z } from "zod";
 import { verifyAdminRequest, jsonResponse } from "@/lib/server-auth";
 import {
   cancelScheduledNewsletter,
+  deleteScheduledNewsletter,
   deleteSubscriber,
   generateNewsletterWithAi,
   listCampaigns,
@@ -11,6 +12,7 @@ import {
   processDueScheduledNewsletters,
   scheduleNewsletter,
   sendNewsletterCampaign,
+  updateScheduledNewsletter,
 } from "@/lib/newsletter.server";
 
 const postSchema = z.discriminatedUnion("action", [
@@ -38,6 +40,17 @@ const postSchema = z.discriminatedUnion("action", [
   }),
   z.object({
     action: z.literal("cancel_schedule"),
+    id: z.string().trim().min(1),
+  }),
+  z.object({
+    action: z.literal("update_schedule"),
+    id: z.string().trim().min(1),
+    subject: z.string().trim().min(1).max(200).optional(),
+    scheduledAt: z.string().trim().min(1).optional(),
+    recurrence: z.enum(["once", "weekly", "monthly"]).optional(),
+  }),
+  z.object({
+    action: z.literal("delete_schedule"),
     id: z.string().trim().min(1),
   }),
 ]);
@@ -104,6 +117,25 @@ export const Route = createFileRoute("/api/admin/newsletter")({
           if (parsed.data.action === "cancel_schedule") {
             await cancelScheduledNewsletter(parsed.data.id);
             return jsonResponse({ success: true, message: "Programmation annulée." });
+          }
+
+          if (parsed.data.action === "update_schedule") {
+            const updated = await updateScheduledNewsletter({
+              id: parsed.data.id,
+              subject: parsed.data.subject,
+              scheduledAt: parsed.data.scheduledAt,
+              recurrence: parsed.data.recurrence,
+            });
+            return jsonResponse({
+              success: true,
+              scheduled: updated,
+              message: "Programmation mise à jour.",
+            });
+          }
+
+          if (parsed.data.action === "delete_schedule") {
+            await deleteScheduledNewsletter(parsed.data.id);
+            return jsonResponse({ success: true, message: "Programmation supprimée." });
           }
 
           const result = await sendNewsletterCampaign({

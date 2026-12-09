@@ -378,6 +378,53 @@ export async function cancelScheduledNewsletter(id: string): Promise<void> {
   await writeSettingList(NEWSLETTER_SCHEDULED_KEY, updated);
 }
 
+export async function updateScheduledNewsletter(params: {
+  id: string;
+  subject?: string | undefined;
+  html?: string | undefined;
+  scheduledAt?: string | undefined;
+  recurrence?: NewsletterRecurrence | undefined;
+  status?: "scheduled" | "sent" | "cancelled" | undefined;
+}): Promise<ScheduledNewsletter> {
+  const list = await listScheduledNewsletters();
+  const index = list.findIndex((item) => item.id === params.id);
+  if (index < 0) {
+    throw new Error("Programmation introuvable.");
+  }
+
+  const current = list[index]!;
+  let nextScheduledAt = current.scheduled_at;
+  if (params.scheduledAt) {
+    const parsed = new Date(params.scheduledAt);
+    if (Number.isNaN(parsed.getTime())) {
+      throw new Error("Date de programmation invalide.");
+    }
+    nextScheduledAt = parsed.toISOString();
+  }
+
+  const updatedItem: ScheduledNewsletter = {
+    ...current,
+    subject: params.subject?.trim() || current.subject,
+    html: params.html?.trim() || current.html,
+    scheduled_at: nextScheduledAt,
+    recurrence: params.recurrence ?? current.recurrence,
+    status: params.status ?? current.status,
+  };
+
+  const nextList = [...list];
+  nextList[index] = updatedItem;
+  await writeSettingList(NEWSLETTER_SCHEDULED_KEY, nextList);
+  return updatedItem;
+}
+
+export async function deleteScheduledNewsletter(id: string): Promise<void> {
+  const list = await listScheduledNewsletters();
+  await writeSettingList(
+    NEWSLETTER_SCHEDULED_KEY,
+    list.filter((item) => item.id !== id),
+  );
+}
+
 function advanceDate(isoDate: string, recurrence: NewsletterRecurrence): string {
   const d = new Date(isoDate);
   if (recurrence === "weekly") {

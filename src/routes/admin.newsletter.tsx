@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import type { Editor } from "@tiptap/react";
-import { CalendarClock, Download, Eye, Mail, Send, Sparkles, Trash2, Users } from "lucide-react";
+import { CalendarClock, Download, Eye, Mail, Pencil, Send, Sparkles, Trash2, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -81,6 +81,11 @@ function AdminNewsletterPage() {
   const [scheduleAt, setScheduleAt] = useState("");
   const [recurrence, setRecurrence] = useState<"once" | "weekly" | "monthly">("once");
   const [scheduling, setScheduling] = useState(false);
+  const [editingSchedule, setEditingSchedule] = useState<ScheduledItem | null>(null);
+  const [editScheduleSubject, setEditScheduleSubject] = useState("");
+  const [editScheduleAt, setEditScheduleAt] = useState("");
+  const [editScheduleRecurrence, setEditScheduleRecurrence] = useState<"once" | "weekly" | "monthly">("once");
+  const [savingSchedule, setSavingSchedule] = useState(false);
 
   // Éditeur de campagne
   const [aiTopic, setAiTopic] = useState("");
@@ -191,6 +196,69 @@ function AdminNewsletterPage() {
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Impossible d'annuler.");
       toast.success("Programmation annulée.");
+      await loadData();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erreur.");
+    }
+  };
+
+  const toLocalDateTimeInput = (iso: string) => {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return "";
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  };
+
+  const openEditSchedule = (item: ScheduledItem) => {
+    setEditingSchedule(item);
+    setEditScheduleSubject(item.subject);
+    setEditScheduleAt(toLocalDateTimeInput(item.scheduled_at));
+    setEditScheduleRecurrence(item.recurrence);
+  };
+
+  const handleSaveSchedule = async () => {
+    if (!editingSchedule) return;
+    if (!editScheduleSubject.trim() || !editScheduleAt) {
+      toast.error("Renseignez le sujet et la date.");
+      return;
+    }
+    try {
+      setSavingSchedule(true);
+      const headers = await getAuthHeaders();
+      const res = await fetch("/api/admin/newsletter", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          action: "update_schedule",
+          id: editingSchedule.id,
+          subject: editScheduleSubject.trim(),
+          scheduledAt: new Date(editScheduleAt).toISOString(),
+          recurrence: editScheduleRecurrence,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Erreur de mise à jour.");
+      toast.success("Programmation mise à jour.");
+      setEditingSchedule(null);
+      await loadData();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erreur de mise à jour.");
+    } finally {
+      setSavingSchedule(false);
+    }
+  };
+
+  const handleDeleteSchedule = async (id: string) => {
+    try {
+      const headers = await getAuthHeaders();
+      const res = await fetch("/api/admin/newsletter", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ action: "delete_schedule", id }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Impossible de supprimer.");
+      toast.success("Programmation supprimée.");
       await loadData();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Erreur.");
@@ -660,16 +728,38 @@ function AdminNewsletterPage() {
                               : "Annulé"}
                           </span>
                           {item.status === "scheduled" && (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              className="h-7 text-xs text-destructive"
-                              onClick={() => void handleCancelSchedule(item.id)}
-                            >
-                              Annuler
-                            </Button>
+                            <>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                className="h-7 gap-1 text-xs"
+                                onClick={() => openEditSchedule(item)}
+                              >
+                                <Pencil size={12} />
+                                Modifier
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                className="h-7 text-xs text-amber-600 dark:text-amber-400"
+                                onClick={() => void handleCancelSchedule(item.id)}
+                              >
+                                Annuler
+                              </Button>
+                            </>
                           )}
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="h-7 w-7 text-destructive"
+                            title="Supprimer"
+                            onClick={() => void handleDeleteSchedule(item.id)}
+                          >
+                            <Trash2 size={13} />
+                          </Button>
                         </div>
                       </div>
                     ))
@@ -680,6 +770,57 @@ function AdminNewsletterPage() {
           )}
         </TabsContent>
       </Tabs>
+
+      <Dialog open={Boolean(editingSchedule)} onOpenChange={(open) => !open && setEditingSchedule(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Modifier la programmation</DialogTitle>
+            <DialogDescription>
+              Ajustez le sujet, la date/heure d&apos;envoi ou la récurrence.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 pt-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="edit-sched-subject">Sujet</Label>
+              <Input
+                id="edit-sched-subject"
+                value={editScheduleSubject}
+                onChange={(e) => setEditScheduleSubject(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="edit-sched-date">Date et heure d&apos;envoi</Label>
+              <Input
+                id="edit-sched-date"
+                type="datetime-local"
+                value={editScheduleAt}
+                onChange={(e) => setEditScheduleAt(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="edit-sched-rec">Fréquence</Label>
+              <select
+                id="edit-sched-rec"
+                value={editScheduleRecurrence}
+                onChange={(e) => setEditScheduleRecurrence(e.target.value as "once" | "weekly" | "monthly")}
+                className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground"
+              >
+                <option value="once">Une seule fois</option>
+                <option value="weekly">Chaque semaine (automatique)</option>
+                <option value="monthly">Chaque mois (automatique)</option>
+              </select>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button type="button" variant="outline" onClick={() => setEditingSchedule(null)}>
+                Annuler
+              </Button>
+              <Button type="button" onClick={() => void handleSaveSchedule()} disabled={savingSchedule}>
+                {savingSchedule ? "Enregistrement..." : "Enregistrer"}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
         <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">

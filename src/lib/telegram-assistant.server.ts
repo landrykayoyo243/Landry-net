@@ -10,10 +10,13 @@ import {
   setTelegramCommands,
 } from "./telegram.server";
 import {
+  deleteScheduledNewsletter,
   generateNewsletterWithAi,
+  listScheduledNewsletters,
   listSubscribers,
   scheduleNewsletter,
   sendNewsletterCampaign,
+  updateScheduledNewsletter,
 } from "./newsletter.server";
 import { DEFAULT_SERVICES, type ServiceItem } from "@/config/modules";
 import { profile } from "@/content/portfolio";
@@ -79,7 +82,23 @@ type PendingAction =
       recipientEmail: string;
       subject: string;
       replyText: string;
+    }
+  | {
+      kind: "confirm_change";
+      id: string;
+      targetKind: "scheduled_newsletter" | "blog_post" | "project";
+      targetId: string;
+      targetLabel: string;
+      operation: "update" | "delete" | "publish" | "unpublish";
+      newSubject?: string;
+      newTitle?: string;
+      newScheduledAt?: string;
+      newRecurrence?: "once" | "weekly" | "monthly";
     };
+
+function formatLubumbashiDate(iso: string): string {
+  return new Date(iso).toLocaleString("fr-FR", { timeZone: "Africa/Lubumbashi" });
+}
 
 function escapeHtml(text: string): string {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -680,6 +699,54 @@ Retourne STRICTEMENT un JSON valide :
   await sendDraftPreview(chatId, action);
 }
 
+async function executeConfirmedChange(
+  action: Extract<PendingAction, { kind: "confirm_change" }>,
+): Promise<string> {
+  if (action.targetKind === "scheduled_newsletter") {
+    if (action.operation === "delete") {
+      await deleteScheduledNewsletter(action.targetId);
+      return `🗑️ Newsletter programmée <b>${escapeHtml(action.targetLabel)}</b> supprimée.`;
+    }
+    const updated = await updateScheduledNewsletter({
+      id: action.targetId,
+      subject: action.newSubject,
+      scheduledAt: action.newScheduledAt,
+      recurrence: action.newRecurrence,
+    });
+    return `✅ Programmation mise à jour : <b>${escapeHtml(updated.subject)}</b>\n<b>Nouvelle date :</b> ${escapeHtml(formatLubumbashiDate(updated.scheduled_at))}`;
+  }
+
+  const table = action.targetKind === "blog_post" ? "blog_posts" : "projects";
+  const label = action.targetKind === "blog_post" ? "Article" : "Réalisation";
+
+  if (action.operation === "delete") {
+    const { error } = await supabaseAdmin.from(table).delete().eq("id", action.targetId);
+    if (error) throw new Error(error.message);
+    return `🗑️ ${label} <b>${escapeHtml(action.targetLabel)}</b> supprimé.`;
+  }
+
+  const patch: Record<string, unknown> = {};
+  if (action.operation === "publish") {
+    patch["status"] = "published";
+    if (action.targetKind === "blog_post") {
+      patch["published_at"] = new Date().toISOString();
+    }
+  } else if (action.operation === "unpublish") {
+    patch["status"] = "draft";
+  }
+  if (action.newTitle?.trim()) {
+    patch["title"] = action.newTitle.trim();
+  }
+
+  if (Object.keys(patch).length === 0) {
+    throw new Error("Aucune modification précisée.");
+  }
+
+  const { error } = await supabaseAdmin.from(table).update(patch as never).eq("id", action.targetId);
+  if (error) throw new Error(error.message);
+  return `✅ ${label} <b>${escapeHtml(action.newTitle?.trim() || action.targetLabel)}</b> mis à jour.`;
+}
+
 async function handleCallback(update: NonNullable<TelegramUpdate["callback_query"]>) {
   const chatId = update.message?.chat?.id ? String(update.message.chat.id) : undefined;
   if (!(await isAuthorizedChat(chatId)) || !chatId) {
@@ -849,6 +916,26 @@ async function handleCallback(update: NonNullable<TelegramUpdate["callback_query
       }
       return;
     }
+
+    if (op === "apply_change" && pending.kind === "confirm_change") {
+      try {
+        const resultText = await executeConfirmedChange(pending);
+        await supabaseAdmin.from("app_settings").delete().eq("key", pendingKey);
+        await answerTelegramCallback(update.id, "Confirmé !");
+        await sendTelegramMessage({
+          chatId,
+          parseMode: "HTML",
+          text: resultText,
+        });
+      } catch (err) {
+        await answerTelegramCallback(update.id, "Erreur.");
+        await sendTelegramMessage({
+          chatId,
+          text: `❌ ${err instanceof Error ? err.message : "Erreur lors de la modification."}`,
+        });
+      }
+      return;
+    }
   }
 
   await answerTelegramCallback(update.id);
@@ -996,7 +1083,21 @@ export async function handleTelegramUpdate(update: TelegramUpdate): Promise<void
       : [];
     const pending = pendingSetting?.value as PendingAction | undefined;
 
-    if (pending) {
+    if (pending?.kind === "confirm_change") {
+      if (/^(?:oui|ok|ouais|confirme|confirmé|vas-y|c'est ça|exact|valide)\b/i.test(text)) {
+        const resultText = await executeConfirmedChange(pending);
+        await supabaseAdmin.from("app_settings").delete().eq("key", pendingKey);
+        await sendTelegramMessage({ chatId, parseMode: "HTML", text: resultText });
+        return;
+      }
+      if (/^(?:non|annule|annuler|pas celui-là)\b/i.test(text)) {
+        await supabaseAdmin.from("app_settings").delete().eq("key", pendingKey);
+        await sendTelegramMessage({ chatId, text: "🗑️ D'accord, modification annulée." });
+        return;
+      }
+    }
+
+    if (pending && pending.kind !== "confirm_change") {
       const draftJson = JSON.stringify(pending);
       const rawIntent = await callGemini(
         [
@@ -1095,7 +1196,8 @@ Si Landry pose juste une autre question ou discute d'autre chose sans toucher au
             : "Envoi unique";
         const confirmText = stripMarkdownForTelegram(
           decision.reply ||
-            `Newsletter programmée pour le ${new Date(scheduled.scheduled_at).toLocaleString("fr-FR")} (${recurrenceLabel}).`,
+            `Newsletter programmée pour le ${formatLubumbashiDate(scheduled.scheduled_at)} (${recurrenceLabel}).`,
+          true,
         );
         const nextHistory = [...history, { role: "user" as const, text }, { role: "model" as const, text: confirmText }].slice(-20);
         await supabaseAdmin
@@ -1104,7 +1206,7 @@ Si Landry pose juste une autre question ou discute d'autre chose sans toucher au
         await sendTelegramMessage({
           chatId,
           parseMode: "HTML",
-          text: `🗓️ <b>Newsletter programmée</b>\n\n<b>Sujet :</b> ${escapeHtml(scheduled.subject)}\n<b>Date :</b> ${escapeHtml(new Date(scheduled.scheduled_at).toLocaleString("fr-FR"))}\n<b>Fréquence :</b> ${recurrenceLabel}`,
+          text: `🗓️ <b>Newsletter programmée</b>\n\n<b>Sujet :</b> ${escapeHtml(scheduled.subject)}\n<b>Date :</b> ${escapeHtml(formatLubumbashiDate(scheduled.scheduled_at))}\n<b>Fréquence :</b> ${recurrenceLabel}`,
         });
         return;
       }
@@ -1168,31 +1270,140 @@ Si Landry pose juste une autre question ou discute d'autre chose sans toucher au
       }
     }
 
-    const { data: recentMsgs } = await (
-      supabaseAdmin.from("contact_messages" as never) as ReturnType<typeof supabaseAdmin.from>
-    )
-      .select("name, email, message, status, created_at")
-      .order("created_at", { ascending: false })
-      .limit(5);
+    const [{ data: recentMsgs }, scheduledList, { data: postsList }, { data: projectsList }] = await Promise.all([
+      (supabaseAdmin.from("contact_messages" as never) as ReturnType<typeof supabaseAdmin.from>)
+        .select("name, email, message, status, created_at")
+        .order("created_at", { ascending: false })
+        .limit(5),
+      listScheduledNewsletters().catch(() => []),
+      supabaseAdmin.from("blog_posts").select("id, title, status, category").order("created_at", { ascending: false }).limit(15),
+      supabaseAdmin.from("projects").select("id, title, status, tag").order("created_at", { ascending: false }).limit(15),
+    ]);
 
     const recentMessagesSummary = Array.isArray(recentMsgs) && recentMsgs.length > 0
-      ? `\n\nDerniers messages clients reçus sur le site (pour référence si Landry te pose une question dessus) :\n${(
+      ? `\nMessages clients récents :\n${(
           recentMsgs as Array<{ name: string; email: string; message: string; status: string }>
         )
-          .map((m, i) => `${i + 1}. ${m.name} (${m.email}) [${m.status}] : ${m.message.replace(/\s+/g, " ").slice(0, 180)}`)
+          .map((m, i) => `${i + 1}. ${m.name} (${m.email}) [${m.status}] : ${m.message.replace(/\s+/g, " ").slice(0, 140)}`)
           .join("\n")}`
+      : "";
+
+    const scheduledSummary = scheduledList.length > 0
+      ? `\nNewsletters programmées :\n${scheduledList
+          .slice(0, 15)
+          .map((s) => `- id:${s.id} | sujet:"${s.subject}" | date:${formatLubumbashiDate(s.scheduled_at)} | freq:${s.recurrence} | statut:${s.status}`)
+          .join("\n")}`
+      : "";
+
+    const postsSummary = Array.isArray(postsList) && postsList.length > 0
+      ? `\nArticles de blog :\n${postsList.map((p) => `- id:${p.id} | titre:"${p.title}" | statut:${p.status}`).join("\n")}`
+      : "";
+
+    const projectsSummary = Array.isArray(projectsList) && projectsList.length > 0
+      ? `\nRéalisations / Projets :\n${projectsList.map((p) => `- id:${p.id} | titre:"${p.title}" | statut:${p.status}`).join("\n")}`
       : "";
 
     const contents = [
       ...history.map((h) => ({ role: h.role, parts: [{ text: h.text }] })),
-      { role: "user" as const, parts: [{ text }] },
+      {
+        role: "user" as const,
+        parts: [
+          {
+            text: `Date/heure actuelle UTC : ${new Date().toISOString()} (fuseau local Lubumbashi UTC+2).
+Voici les éléments existants sur le site Landry Net :${scheduledSummary}${postsSummary}${projectsSummary}${recentMessagesSummary}
+
+Message de Landry : "${text}"
+
+Si Landry demande de modifier, reprogrammer, renommer, publier, dépublier (passer en brouillon) ou supprimer un élément existant ci-dessus (newsletter programmée, article de blog ou réalisation), identifie l'élément exact et retourne STRICTEMENT ce JSON pour lui demander confirmation :
+{
+  "intent": "confirm_existing_action",
+  "targetKind": "scheduled_newsletter" | "blog_post" | "project",
+  "targetId": "id exact de l'élément",
+  "targetLabel": "titre ou sujet exact",
+  "operation": "update" | "delete" | "publish" | "unpublish",
+  "newSubject": "...", // optionnel (pour scheduled_newsletter)
+  "newTitle": "...", // optionnel (pour blog_post ou project)
+  "newScheduledAt": "Date ISO 8601 avec +02:00", // optionnel (si changement d'heure/date)
+  "newRecurrence": "once" | "weekly" | "monthly", // optionnel
+  "question": "Question naturelle demandant à Landry de confirmer (ex: C'est bien « ... » prévu le ... que vous voulez déplacer à ... ?)"
+}
+
+Sinon, pour toute autre question ou discussion :
+{
+  "intent": "chat",
+  "reply": "Réponse directe et naturelle à Landry, SANS jamais utiliser @user, et SANS aucun Markdown (** ou ###)."
+}`,
+          },
+        ],
+      },
     ];
 
-    const rawReply = await callGemini(
+    const rawDecision = await callGemini(
       contents,
-      `Tu es l'assistant personnel de Landry Kayoyo (Landry Net, administration systèmes, réseaux, cybersécurité et développement web à Lubumbashi). Tu te souviens de toute la discussion en cours. Parle directement à Landry de façon naturelle, humaine et concrète. RÈGLES STRICTES : n'utilise JAMAIS « @user » dans tes messages Telegram (cette variable sert uniquement dans les newsletters), et n'utilise JAMAIS de syntaxe Markdown (pas de **, pas de ***, pas de ---, pas de ###, pas de backticks). Écris en texte brut lisible avec des sauts de ligne et des puces simples (•).${recentMessagesSummary}`,
+      "Tu es l'assistant personnel de Landry Kayoyo (Landry Net à Lubumbashi). Tu mémorises la discussion, tu parles directement à Landry sans jamais dire @user et sans syntaxe Markdown. Réponds uniquement en JSON valide.",
+      0.55,
+      "application/json",
     );
-    const reply = stripMarkdownForTelegram(rawReply, true);
+
+    const decision = parseGeminiJson<{
+      intent?: "confirm_existing_action" | "chat";
+      targetKind?: "scheduled_newsletter" | "blog_post" | "project";
+      targetId?: string;
+      targetLabel?: string;
+      operation?: "update" | "delete" | "publish" | "unpublish";
+      newSubject?: string;
+      newTitle?: string;
+      newScheduledAt?: string;
+      newRecurrence?: "once" | "weekly" | "monthly";
+      question?: string;
+      reply?: string;
+    }>(rawDecision);
+
+    if (
+      decision.intent === "confirm_existing_action" &&
+      decision.targetKind &&
+      decision.targetId &&
+      decision.operation
+    ) {
+      const id = String(Date.now());
+      const confirmAction: Extract<PendingAction, { kind: "confirm_change" }> = {
+        kind: "confirm_change",
+        id,
+        targetKind: decision.targetKind,
+        targetId: decision.targetId,
+        targetLabel: decision.targetLabel || "Élément sélectionné",
+        operation: decision.operation,
+        ...(decision.newSubject ? { newSubject: decision.newSubject } : {}),
+        ...(decision.newTitle ? { newTitle: decision.newTitle } : {}),
+        ...(decision.newScheduledAt ? { newScheduledAt: decision.newScheduledAt } : {}),
+        ...(decision.newRecurrence ? { newRecurrence: decision.newRecurrence } : {}),
+      };
+      await savePendingAction(chatId, confirmAction);
+
+      const question = stripMarkdownForTelegram(
+        decision.question || `Confirmez-vous cette modification sur « ${confirmAction.targetLabel} » ?`,
+        true,
+      );
+      const nextHistory = [...history, { role: "user" as const, text }, { role: "model" as const, text: question }].slice(-20);
+      await supabaseAdmin
+        .from("app_settings")
+        .upsert({ key: historyKey, value: nextHistory as never }, { onConflict: "key" });
+
+      await sendTelegramMessage({
+        chatId,
+        parseMode: "HTML",
+        text: `🔎 ${escapeHtml(question)}`,
+        inlineKeyboard: [
+          [
+            { text: "✅ Oui, confirmer", callback_data: `exec:apply_change:${id}` },
+            { text: "❌ Non, annuler", callback_data: `exec:cancel:${id}` },
+          ],
+        ],
+      });
+      return;
+    }
+
+    const reply = stripMarkdownForTelegram(decision.reply || "Je n'ai pas compris votre demande.", true);
 
     const nextHistory = [...history, { role: "user" as const, text }, { role: "model" as const, text: reply }].slice(-20);
     await supabaseAdmin
