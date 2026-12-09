@@ -51,6 +51,7 @@ function AdminTelegramPage() {
   const [showAiKey, setShowAiKey] = useState(false);
   const [savingAiKey, setSavingAiKey] = useState(false);
   const [aiModel, setAiModel] = useState("gemini-3.5-flash-lite");
+  const [customAiModel, setCustomAiModel] = useState("");
   const [aiModels, setAiModels] = useState<Array<{ id: string; label: string }>>([
     { id: "gemini-3.5-flash-lite", label: "Gemini 3.5 Flash-Lite (Recommandé · Rapide & économique)" },
     { id: "gemini-2.5-flash-lite", label: "Gemini 2.5 Flash-Lite" },
@@ -96,7 +97,13 @@ function AdminTelegramPage() {
         if (json.bot?.username) {
           setBotUsername(json.bot.username);
         }
-        if (json.aiModel) setAiModel(json.aiModel);
+        if (json.aiModel) {
+          const knownModel = Array.isArray(json.aiModels)
+            ? json.aiModels.some((m: { id: string }) => m.id === json.aiModel)
+            : false;
+          setAiModel(knownModel ? json.aiModel : "custom");
+          if (!knownModel) setCustomAiModel(json.aiModel);
+        }
         if (Array.isArray(json.aiModels) && json.aiModels.length > 0) setAiModels(json.aiModels);
       }
     } catch (err) {
@@ -161,6 +168,7 @@ function AdminTelegramPage() {
   const handleSaveModel = async (nextModel: string) => {
     try {
       setAiModel(nextModel);
+      if (nextModel === "custom") return;
       setSavingModel(true);
       const headers = await getAuthHeaders();
       const res = await fetch("/api/admin/telegram", {
@@ -176,6 +184,16 @@ function AdminTelegramPage() {
     } finally {
       setSavingModel(false);
     }
+  };
+
+  const handleSaveCustomModel = async (e: FormEvent) => {
+    e.preventDefault();
+    const model = customAiModel.trim();
+    if (!model) return toast.error("Saisissez l’identifiant du modèle personnalisé.");
+    if (!/^[-a-zA-Z0-9._]{3,128}$/.test(model)) {
+      return toast.error("Identifiant invalide. Exemple : gemini-3.5-flash-lite");
+    }
+    await handleSaveModel(model);
   };
 
   const handleGenerateCode = async () => {
@@ -387,7 +405,21 @@ function AdminTelegramPage() {
                     {m.label}
                   </option>
                 ))}
+                <option value="custom">Modèle personnalisé…</option>
               </select>
+              {aiModel === "custom" && (
+                <form onSubmit={(e) => void handleSaveCustomModel(e)} className="flex gap-2 sm:min-w-[420px]">
+                  <Input
+                    value={customAiModel}
+                    onChange={(e) => setCustomAiModel(e.target.value)}
+                    placeholder="gemini-3.5-flash-lite"
+                    className="h-9 flex-1 font-mono text-xs"
+                  />
+                  <Button type="submit" size="sm" disabled={savingModel || !customAiModel.trim()}>
+                    Enregistrer
+                  </Button>
+                </form>
+              )}
             </div>
           </div>
         </CardContent>

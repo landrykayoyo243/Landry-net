@@ -124,7 +124,7 @@ export function NewsletterPopup() {
       className="pointer-events-none fixed inset-x-0 bottom-4 z-40 flex justify-center px-4 sm:inset-x-auto sm:right-6 sm:bottom-6 sm:block sm:px-0"
     >
       <div
-        className={`pointer-events-auto relative w-full max-w-[380px] overflow-hidden rounded-[28px] border border-border/80 border-t-4 border-t-primary bg-card p-6 shadow-2xl transition-all duration-500 ease-out sm:p-7 ${
+        className={`pointer-events-auto relative w-full max-w-[440px] sm:max-w-[460px] overflow-hidden rounded-[28px] border border-border/80 border-t-4 border-t-primary bg-card p-7 shadow-2xl transition-all duration-500 ease-out sm:p-8 ${
           visible ? "translate-y-0 opacity-100" : "translate-y-6 opacity-0"
         }`}
       >

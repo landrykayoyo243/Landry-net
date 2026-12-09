@@ -214,6 +214,7 @@ CREATE TABLE IF NOT EXISTS public.contact_messages (
   updated_at timestamptz NOT NULL DEFAULT now(),
   name text NOT NULL,
   email text NOT NULL,
+  subject text NOT NULL DEFAULT '',
   message text NOT NULL,
   status text NOT NULL DEFAULT 'unread' CHECK (status IN ('unread', 'read', 'replied')),
   replied_at timestamptz,
@@ -235,6 +236,9 @@ CREATE POLICY "Admins update contact_messages" ON public.contact_messages FOR UP
 DROP POLICY IF EXISTS "Admins delete contact_messages" ON public.contact_messages;
 CREATE POLICY "Admins delete contact_messages" ON public.contact_messages FOR DELETE TO authenticated
   USING (public.has_role(auth.uid(), 'admin'));
+
+ALTER TABLE public.contact_messages
+  ADD COLUMN IF NOT EXISTS subject text NOT NULL DEFAULT '';
 
 -- ==============================================================================
 -- 6. SECRETS CHIFFRÉS, JOURNAL D'AUDIT ET MODULE IA

@@ -30,6 +30,41 @@ export const Route = createFileRoute("/admin/messages")({
   component: AdminMessagesPage,
 });
 
+function parseMessageMeta(raw: string) {
+  const lines = raw.split("\n");
+  let subject = "";
+  let organization = "";
+  let service = "";
+  const bodyLines: string[] = [];
+
+  for (const line of lines) {
+    const subjMatch = line.match(/^\[Objet\s*:\s*(.+)\]$/i);
+    if (subjMatch?.[1]) {
+      subject = subjMatch[1].trim();
+      continue;
+    }
+    const orgMatch = line.match(/^Organisation\s*:\s*(.+)$/i);
+    if (orgMatch?.[1]) {
+      organization = orgMatch[1].trim();
+      continue;
+    }
+    const srvMatch = line.match(/^Service souhaité\s*:\s*(.+)$/i);
+    if (srvMatch?.[1]) {
+      service = srvMatch[1].trim();
+      continue;
+    }
+    if (line.match(/^\[Téléphone\s*:/i)) continue;
+    bodyLines.push(line);
+  }
+
+  return {
+    subject,
+    organization,
+    service,
+    body: bodyLines.join("\n").trim() || raw,
+  };
+}
+
 export function AdminMessagesPage() {
   const queryClient = useQueryClient();
   const { data: messages, isLoading, isError, refetch } = useQuery(adminMessagesQuery);
@@ -199,27 +234,49 @@ export function AdminMessagesPage() {
           {filtered.map((m) => {
             const isUnread = m.status === "unread";
             const isReplied = m.status === "replied";
+            const meta = parseMessageMeta(m.message);
             return (
               <div key={m.id} onClick={() => handleOpenMessage(m)}
-                className={`group cursor-pointer rounded-2xl border p-4 sm:p-5 transition-all hover:shadow-md ${isUnread ? "border-primary/40 bg-primary/5 hover:border-primary" : "border-border bg-card hover:border-border/80"}`}
+                className={`group cursor-pointer rounded-2xl border p-5 sm:p-6 transition-all hover:shadow-md ${isUnread ? "border-primary/40 bg-primary/5 hover:border-primary" : "border-border bg-card hover:border-primary/30"}`}
               >
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className={`grid h-10 w-10 shrink-0 place-items-center rounded-full text-sm font-bold ${isUnread ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground"}`}>
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className={`grid h-11 w-11 shrink-0 place-items-center rounded-full text-sm font-bold ${isUnread ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground"}`}>
                       {m.name.slice(0, 2).toUpperCase()}
                     </div>
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-semibold text-foreground truncate">{m.name}</span>
                         {isUnread && <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-primary-foreground">Nouveau</span>}
-                        {isReplied && <span className="rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 px-2 py-0.5 text-[10px] font-semibold flex items-center gap-1"><CheckCheck size={11} /> Repondu</span>}
+                        {isReplied && <span className="rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 px-2 py-0.5 text-[10px] font-semibold flex items-center gap-1"><CheckCheck size={11} /> Répondu</span>}
                       </div>
                       <p className="text-xs text-muted-foreground truncate">{m.email}</p>
                     </div>
                   </div>
-                  <span className="inline-flex items-center gap-1 text-xs text-muted-foreground"><Clock size={12} /> {formatDate(m.created_at)}</span>
+                  <span className="inline-flex items-center gap-1 text-xs text-muted-foreground shrink-0"><Clock size={12} /> {formatDate(m.created_at)}</span>
                 </div>
-                <p className="mt-3 text-sm text-foreground/80 line-clamp-2 leading-relaxed">{m.message}</p>
+
+                {(meta.subject || meta.service || meta.organization) && (
+                  <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                    {meta.subject && (
+                      <span className="rounded-full border border-border bg-background px-2.5 py-0.5 text-xs font-semibold text-foreground">
+                        {meta.subject}
+                      </span>
+                    )}
+                    {meta.service && (
+                      <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-semibold text-primary">
+                        {meta.service}
+                      </span>
+                    )}
+                    {meta.organization && (
+                      <span className="rounded-full bg-secondary px-2.5 py-0.5 text-[11px] font-medium text-secondary-foreground">
+                        {meta.organization}
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                <p className="mt-3 text-sm text-foreground/80 line-clamp-2 leading-relaxed">{meta.body}</p>
               </div>
             );
           })}

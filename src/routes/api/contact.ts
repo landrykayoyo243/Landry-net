@@ -48,6 +48,7 @@ export const Route = createFileRoute("/api/contact")({
             await supabase.from("contact_messages").insert({
               name,
               email,
+              subject,
               message: formattedMessage,
               status: "unread",
             });

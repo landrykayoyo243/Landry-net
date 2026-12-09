@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import type { Editor } from "@tiptap/react";
-import { Mail, Send, Sparkles, Trash2, Users } from "lucide-react";
+import { Github, Linkedin, Mail, Send, Sparkles, Trash2, Users, Youtube } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -260,8 +260,45 @@ function AdminNewsletterPage() {
                   id="nl-subject"
                   value={subject}
                   onChange={(e) => setSubject(e.target.value)}
-                  placeholder="Objet de votre email..."
+                  placeholder="Objet de votre email (ex : Bonjour @user, voici nos nouveautés)..."
                 />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border/70 bg-muted/30 px-3.5 py-2.5 text-xs">
+                <span className="font-semibold text-foreground">Variables dynamiques :</span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-7 rounded-full px-3 text-xs"
+                  onClick={() => {
+                    if (mode === "wysiwyg" && editorInstance) {
+                      editorInstance.chain().focus().insertContent(" @user ").run();
+                    } else {
+                      setHtmlContent((prev) => `${prev} @user`);
+                    }
+                  }}
+                >
+                  + @user (Prénom)
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-7 rounded-full px-3 text-xs"
+                  onClick={() => {
+                    if (mode === "wysiwyg" && editorInstance) {
+                      editorInstance.chain().focus().insertContent(" @email ").run();
+                    } else {
+                      setHtmlContent((prev) => `${prev} @email`);
+                    }
+                  }}
+                >
+                  + @email
+                </Button>
+                <span className="text-muted-foreground">
+                  Remplacé automatiquement par le prénom de chaque abonné (ou « cher abonné » si absent).
+                </span>
               </div>
 
               <div className="overflow-hidden rounded-2xl border border-border min-h-[380px] flex flex-col">
@@ -274,11 +311,18 @@ function AdminNewsletterPage() {
                   onEditorReady={setEditorInstance}
                   placeholder="Rédigez votre newsletter ici..."
                 />
-                <div className="border-t border-border/60 bg-muted/20 px-5 py-2">
+                <div className="border-t border-border/60 bg-muted/20 px-5 py-3 space-y-2">
                   <p className="text-[11px] font-medium text-muted-foreground">
-                    Signature ajoutée automatiquement à la fin de chaque message :
+                    Signature &amp; petit footer réseaux ajoutés automatiquement à la fin de chaque message :
                   </p>
                   <LandrySignature size="sm" className="py-1" />
+                  <div className="flex items-center justify-center gap-2 pt-1 text-muted-foreground">
+                    <span className="grid h-7 w-7 place-items-center rounded-full border border-border bg-card"><Linkedin size={13} /></span>
+                    <span className="grid h-7 w-7 place-items-center rounded-full border border-border bg-card"><Github size={13} /></span>
+                    <span className="grid h-7 w-7 place-items-center rounded-full border border-border bg-card"><Youtube size={13} /></span>
+                    <span className="grid h-7 w-7 place-items-center rounded-full border border-border bg-card text-[11px] font-bold">f</span>
+                    <span className="grid h-7 w-7 place-items-center rounded-full border border-border bg-card text-[10px] font-bold">𝕏</span>
+                  </div>
                 </div>
               </div>
 
