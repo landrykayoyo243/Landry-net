@@ -54,8 +54,10 @@ function DesabonnementPage() {
   useEffect(() => {
     if (token) {
       void runAction("unsubscribe", { token });
+    } else if (searchEmail) {
+      void runAction("unsubscribe", { email: searchEmail });
     }
-  }, [token]);
+  }, [token, searchEmail]);
 
   const handleManualSubmit = (e: FormEvent) => {
     e.preventDefault();

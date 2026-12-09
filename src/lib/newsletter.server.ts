@@ -104,19 +104,30 @@ export async function updateSubscriptionStatus(params: {
   const token = params.token?.trim();
   const email = params.email?.trim().toLowerCase();
 
-  const index = list.findIndex((s) => (token && s.token === token) || (email && s.email === email));
-  if (index < 0) {
+  let matchedEmail: string | undefined;
+  let found = false;
+  const now = new Date().toISOString();
+
+  const updatedList = list.map((s) => {
+    const subEmail = s.email.trim().toLowerCase();
+    const isMatch = (token && s.token === token) || (email && subEmail === email);
+    if (!isMatch) return s;
+    found = true;
+    matchedEmail = matchedEmail || subEmail;
+    return {
+      ...s,
+      email: subEmail,
+      status: params.status,
+      unsubscribed_at: params.status === "unsubscribed" ? now : null,
+    };
+  });
+
+  if (!found) {
     return { found: false };
   }
 
-  const current = list[index]!;
-  list[index] = {
-    ...current,
-    status: params.status,
-    unsubscribed_at: params.status === "unsubscribed" ? new Date().toISOString() : null,
-  };
-  await writeSettingList(NEWSLETTER_SUBSCRIBERS_KEY, list);
-  return { found: true, email: current.email, status: params.status };
+  await writeSettingList(NEWSLETTER_SUBSCRIBERS_KEY, updatedList);
+  return { found: true, email: matchedEmail, status: params.status };
 }
 
 export async function generateNewsletterWithAi(topic: string): Promise<{ subject: string; html: string }> {
@@ -264,7 +275,15 @@ export async function sendNewsletterCampaign(params: {
     return { sentCount: 1 };
   }
 
-  const subscribers = (await listSubscribers()).filter((s) => s.status === "active");
+  const rawSubscribers = await listSubscribers();
+  const seenEmails = new Set<string>();
+  const subscribers = rawSubscribers.filter((s) => {
+    if (s.status !== "active") return false;
+    const key = s.email.trim().toLowerCase();
+    if (seenEmails.has(key)) return false;
+    seenEmails.add(key);
+    return true;
+  });
   if (subscribers.length === 0) {
     throw new Error("Aucun abonné actif à qui envoyer cette newsletter.");
   }
@@ -285,6 +304,10 @@ export async function sendNewsletterCampaign(params: {
       to: sub.name ? `"${sub.name}" <${sub.email}>` : sub.email,
       subject: personalizedSubject,
       html: buildNewsletterEmailHtml(personalizedHtml, unsubUrl),
+      headers: {
+        "List-Unsubscribe": `<${unsubUrl}>`,
+        "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+      },
     });
     sentCount += 1;
   }
